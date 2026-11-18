@@ -1,0 +1,38 @@
+[
+  {
+    "id": "unicode-repeated",
+    "suite": "holdout",
+    "directory": "engine/unicode-repeated",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "entry.js",
+        "specifier": "./value.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./value.js\")",
+        "byteStart": 69,
+        "byteEnd": 89
+      },
+      {
+        "kind": "dynamic-import",
+        "file": "entry.js",
+        "specifier": "./value.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./value.js\")",
+        "byteStart": 99,
+        "byteEnd": 119
+      }
+    ],
+    "expectedUnknowns": [
+      {
+        "file": "entry.js",
+        "reason": "dynamic-import-target",
+        "source": "import(path)",
+        "byteStart": 129,
+        "byteEnd": 141
+      }
+    ]
+  }
+]

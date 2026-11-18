@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "qualification": [
+    {
+      "id": "media-jobs",
+      "regression": "repeat"
+    },
+    {
+      "id": "atlas-labels",
+      "regression": "offset"
+    }
+  ],
+  "validation": [
+    {
+      "id": "fulfilment",
+      "regression": "repeat"
+    },
+    {
+      "id": "kiosk-translation",
+      "regression": "offset"
+    },
+    {
+      "id": "reporting-public-api",
+      "regression": "reexport"
+    },
+    {
+      "id": "plugin-directory",
+      "regression": "unknown"
+    }
+  ]
+}

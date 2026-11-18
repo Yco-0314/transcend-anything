@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "title": "Reading list",
+  "initial": {
+    "heading": "Reading list",
+    "status": "Nothing selected.",
+    "buttons": [{ "label": "Select guide", "enabled": true }]
+  },
+  "traces": [
+    {
+      "id": "select-then-clear",
+      "steps": [
+        {
+          "action": "Select guide",
+          "view": {
+            "heading": "Reading list",
+            "status": "Guide selected.",
+            "buttons": [{ "label": "Clear", "enabled": true }]
+          }
+        },
+        {
+          "action": "Clear",
+          "view": {
+            "heading": "Reading list",
+            "status": "Nothing selected.",
+            "buttons": [{ "label": "Select guide", "enabled": true }]
+          }
+        }
+      ]
+    }
+  ]
+}

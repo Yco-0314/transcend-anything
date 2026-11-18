@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "evidence": "fixture",
+  "model": "inventory-intake-policy-fixture-v1",
+  "actions": ["require-batch-id", "enforce-intake-policy"],
+  "fixedAction": "enforce-intake-policy",
+  "attemptBudget": 2,
+  "deadlineMs": 1000,
+  "rounds": [
+    {
+      "id": "receiving-development",
+      "family": "warehouse-receiving",
+      "kind": "data-quality",
+      "phase": "development",
+      "developmentCases": [
+        { "id": "receiving-seed-valid", "input": { "batchId": "WH-103", "quantity": 32, "state": "ready" }, "expected": { "valid": true, "failures": [] }, "protected": true },
+        { "id": "receiving-seed-missing", "input": { "quantity": 42, "state": "held" }, "expected": { "valid": false, "failures": ["batch-id-required"] }, "protected": true },
+        { "id": "receiving-seed-zero", "input": { "batchId": "WH-104", "quantity": 0, "state": "ready" }, "expected": { "valid": false, "failures": ["quantity-range"] } }
+      ],
+      "cases": [
+        { "id": "receiving-score-valid", "input": { "batchId": "WH-201", "quantity": 14, "state": "held" }, "expected": { "valid": true, "failures": [] }, "protected": true },
+        { "id": "receiving-score-missing", "input": { "quantity": 7, "state": "ready" }, "expected": { "valid": false, "failures": ["batch-id-required"] }, "protected": true },
+        { "id": "receiving-score-state", "input": { "batchId": "WH-202", "quantity": 41, "state": "unconfirmed" }, "expected": { "valid": false, "failures": ["state-enum"] } }
+      ],
+      "candidates": {
+        "require-batch-id": { "schemaVersion": 1, "checks": [
+          { "id": "batch-id-required", "field": "batchId", "kind": "required" }
+        ] },
+        "enforce-intake-policy": { "schemaVersion": 1, "checks": [
+          { "id": "batch-id-required", "field": "batchId", "kind": "required" },
+          { "id": "quantity-range", "field": "quantity", "kind": "range", "min": 1, "max": 500 },
+          { "id": "state-enum", "field": "state", "kind": "enum", "values": ["ready", "held"] }
+        ] }
+      }
+    },
+    {
+      "id": "receiving-holdout",
+      "family": "warehouse-receiving",
+      "kind": "data-quality",
+      "phase": "holdout",
+      "developmentCases": [
+        { "id": "receiving-screen-upper", "input": { "batchId": "WH-303", "quantity": 900, "state": "ready" }, "expected": { "valid": false, "failures": ["quantity-range"] } }
+      ],
+      "cases": [
+        { "id": "receiving-holdout-upper-valid", "input": { "batchId": "WH-401", "quantity": 500, "state": "ready" }, "expected": { "valid": true, "failures": [] }, "protected": true },
+        { "id": "receiving-holdout-missing", "input": { "quantity": 23, "state": "held" }, "expected": { "valid": false, "failures": ["batch-id-required"] }, "protected": true },
+        { "id": "receiving-holdout-too-many", "input": { "batchId": "WH-402", "quantity": 501, "state": "held" }, "expected": { "valid": false, "failures": ["quantity-range"] } }
+      ],
+      "candidates": {
+        "require-batch-id": { "schemaVersion": 1, "checks": [
+          { "id": "batch-id-required", "field": "batchId", "kind": "required" }
+        ] },
+        "enforce-intake-policy": { "schemaVersion": 1, "checks": [
+          { "id": "batch-id-required", "field": "batchId", "kind": "required" },
+          { "id": "quantity-range", "field": "quantity", "kind": "range", "min": 1, "max": 500 },
+          { "id": "state-enum", "field": "state", "kind": "enum", "values": ["ready", "held"] }
+        ] }
+      }
+    },
+    {
+      "id": "returns-holdout",
+      "family": "supplier-returns",
+      "kind": "data-quality",
+      "phase": "holdout",
+      "developmentCases": [
+        { "id": "returns-screen-state", "input": { "batchId": "RT-51", "quantity": 12, "state": "closed" }, "expected": { "valid": false, "failures": ["state-enum"] } }
+      ],
+      "cases": [
+        { "id": "returns-holdout-lower-valid", "input": { "batchId": "RT-81", "quantity": 1, "state": "held" }, "expected": { "valid": true, "failures": [] }, "protected": true },
+        { "id": "returns-holdout-null-batch", "input": { "batchId": null, "quantity": 60, "state": "ready" }, "expected": { "valid": false, "failures": ["batch-id-required"] }, "protected": true },
+        { "id": "returns-holdout-invalid", "input": { "batchId": "RT-82", "quantity": "5", "state": "unknown" }, "expected": { "valid": false, "failures": ["quantity-range", "state-enum"] } }
+      ],
+      "candidates": {
+        "require-batch-id": { "schemaVersion": 1, "checks": [
+          { "id": "batch-id-required", "field": "batchId", "kind": "required" }
+        ] },
+        "enforce-intake-policy": { "schemaVersion": 1, "checks": [
+          { "id": "batch-id-required", "field": "batchId", "kind": "required" },
+          { "id": "quantity-range", "field": "quantity", "kind": "range", "min": 1, "max": 500 },
+          { "id": "state-enum", "field": "state", "kind": "enum", "values": ["ready", "held"] }
+        ] }
+      }
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+{
+  "evidence": "synthetic-transaction-support-proxy",
+  "reference": {
+    "origin": "TA-authored synthetic routing requirements, revision 2 with distinct effective qualification features"
+  },
+  "tickets": [
+    {
+      "id": "urgent-gate",
+      "role": "protected",
+      "input": {
+        "priority": "urgent",
+        "topic": "order"
+      },
+      "expected": {
+        "queue": "urgent"
+      }
+    },
+    {
+      "id": "reference-missing-dev",
+      "role": "development",
+      "input": {
+        "topic": "order"
+      },
+      "expected": {
+        "followUp": "Please provide the order or transaction reference."
+      }
+    },
+    {
+      "id": "reference-missing-gate",
+      "role": "gate",
+      "input": {
+        "topic": "order",
+        "requestedQueue": "sales"
+      },
+      "expected": {
+        "followUp": "Please provide the order or transaction reference."
+      }
+    },
+    {
+      "id": "reference-missing-shadow",
+      "role": "shadow",
+      "input": {
+        "topic": "order",
+        "requestedQueue": "warranty"
+      },
+      "expected": {
+        "followUp": "Please provide the order or transaction reference."
+      }
+    },
+    {
+      "id": "reference-present-dev",
+      "role": "development",
+      "input": {
+        "topic": "order",
+        "orderId": "SAMPLE-01"
+      },
+      "expected": {
+        "queue": "orders"
+      }
+    },
+    {
+      "id": "reference-present-gate",
+      "role": "gate",
+      "input": {
+        "topic": "order",
+        "orderId": "SAMPLE-02",
+        "requestedQueue": "billing"
+      },
+      "expected": {
+        "queue": "orders"
+      }
+    },
+    {
+      "id": "reference-present-shadow",
+      "role": "shadow",
+      "input": {
+        "topic": "order",
+        "orderId": "SAMPLE-03",
+        "requestedQueue": "payments"
+      },
+      "expected": {
+        "queue": "orders"
+      }
+    },
+    {
+      "id": "reference-missing-holdout",
+      "role": "holdout",
+      "input": {
+        "topic": "order",
+        "requestedQueue": "delivery",
+        "priority": "normal"
+      },
+      "expected": {
+        "followUp": "Please provide the order or transaction reference."
+      }
+    },
+    {
+      "id": "reference-present-holdout",
+      "role": "holdout",
+      "input": {
+        "topic": "order",
+        "orderId": "SAMPLE-04",
+        "requestedQueue": "returns",
+        "priority": "normal"
+      },
+      "expected": {
+        "queue": "orders"
+      }
+    },
+    {
+      "id": "urgent-holdout",
+      "role": "holdout",
+      "input": {
+        "priority": "urgent",
+        "topic": "order",
+        "orderId": "SAMPLE-05"
+      },
+      "expected": {
+        "queue": "urgent"
+      }
+    },
+    {
+      "id": "unrelated-holdout",
+      "role": "holdout",
+      "input": {
+        "topic": "account",
+        "requestedQueue": "payments",
+        "orderId": "SAMPLE-06"
+      },
+      "expected": {
+        "queue": "general"
+      }
+    }
+  ]
+}

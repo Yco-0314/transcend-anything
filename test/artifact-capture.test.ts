@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { elfWithReadOnlyData } from "./fixtures/elf.ts";
+
+test("standalone ELF capture is enrolled, portable, and verifies its own bytes", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "ta-own-capture-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { captureArtifact, enrollArtifact, readArtifactCapture } = await import("../src/artifact-capture.ts");
+  const target = join(root, "local.o");
+  await writeFile(target, elfWithReadOnlyData);
+  await assert.rejects(captureArtifact(root, "inspect-native-sections", target), /enrollment/i);
+  const enrolled = await enrollArtifact(root, "inspect-native-sections", target);
+  const saved = await captureArtifact(root, "inspect-native-sections", target);
+  assert.equal(saved.capture.artifact.sha256, enrolled.sha256);
+  await rm(target);
+  const replayed = await readArtifactCapture(saved.runDirectory);
+  assert.equal(replayed.capture.provider, "ta-artifacts@1");
+  assert.deepEqual(replayed.capture, saved.capture);
+  await writeFile(join(saved.runDirectory, "evidence.json"), "\n", { flag: "a" });
+  await assert.rejects(readArtifactCapture(saved.runDirectory), /digest/i);
+});
+
+test("offline interface capture preserves status and byte ranges after the original is removed", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "ta-wasm-interface-capture-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { artifactCapabilities, captureArtifact, readArtifactCapture } = await import("../src/artifact-capture.ts");
+  const capability = "inspect-wasm-interface";
+  assert.ok((await artifactCapabilities()).capabilities.some(({ id }) => id === capability));
+  const target = join(root, "interface.wasm");
+  const coreModule = Buffer.from("0061736d01000000010401600000020701016d0166000007050101670000", "hex");
+  await writeFile(target, Buffer.concat([coreModule, Buffer.from([0, 128])]));
+  const saved = await captureArtifact(root, capability, target);
+  const evidence = await readFile(join(saved.runDirectory, "evidence.json"), "utf8");
+  const { observation } = JSON.parse(evidence);
+  assert.equal(observation.status, "partial");
+  assert.deepEqual(observation.imports, [{ module: "m", name: "f", kind: "function", index: 0, typeIndex: 0, byteOffset: 17, sizeBytes: 6 }]);
+  assert.deepEqual(observation.exports, [{ name: "g", kind: "function", index: 0, byteOffset: 26, sizeBytes: 4 }]);
+  await rm(target);
+  const replayed = await readArtifactCapture(saved.runDirectory);
+  assert.deepEqual(replayed.capture, saved.capture);
+  assert.equal(replayed.raw, evidence);
+});
+
+test("comparison refuses to score ambiguous section names even with an unrepresentable size", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "ta-sections-ambiguous-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { captureArtifact, enrollArtifact } = await import("../src/artifact-capture.ts");
+  const { compareArtifactCapture } = await import("../src/artifact-comparison.ts");
+  const target = join(root, "local.o");
+  const ambiguous = Buffer.from(elfWithReadOnlyData);
+  const sectionTable = Number(ambiguous.readBigUInt64LE(40));
+  const name = ambiguous.readUInt32LE(sectionTable + 3 * 64);
+  const duplicate = sectionTable + 4 * 64;
+  ambiguous.writeUInt32LE(name, duplicate);
+  ambiguous.writeUInt32LE(8, duplicate + 4);
+  ambiguous.writeBigUInt64LE(2n ** 54n, duplicate + 32);
+  await writeFile(target, ambiguous);
+  await enrollArtifact(root, "inspect-native-sections", target);
+  const saved = await captureArtifact(root, "inspect-native-sections", target);
+  const claims = join(root, "claims.json");
+  await writeFile(claims, JSON.stringify({ version: 1, claims: [{ id: "size", section: ".rodata", sizeBytes: 5 }] }));
+  const comparison = await compareArtifactCapture(root, saved.runDirectory, claims);
+  assert.equal(comparison.report.arms.raw.claims[0].outcome, "unknown");
+  assert.equal(comparison.report.arms.taProjection.claims[0].outcome, "unknown");
+});
+
+test("JavaScript replay rederives evidence identity after validating the archive digest", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "ta-js-capture-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { createHash } = await import("node:crypto");
+  const { mkdir, readFile } = await import("node:fs/promises");
+  const { captureArtifact, readArtifactCapture } = await import("../src/artifact-capture.ts");
+  const digest = (data: string) => createHash("sha256").update(data).digest("hex");
+  const source = join(root, "input");
+  await mkdir(source);
+  await writeFile(join(source, "entry.js"), 'import { value } from "./value.js";\n');
+  const saved = await captureArtifact(root, "analyze-javascript-application", source);
+  await rm(source, { recursive: true });
+  assert.equal((await readArtifactCapture(saved.runDirectory)).capture.evidenceId, saved.capture.evidenceId);
+  const evidencePath = join(saved.runDirectory, "evidence.json");
+  const packet = JSON.parse(await readFile(evidencePath, "utf8"));
+  packet.facts.links[0].specifier = "./invalid.js";
+  const changed = JSON.stringify(packet) + "\n";
+  await writeFile(evidencePath, changed);
+  const manifest = JSON.stringify({ ...saved.capture, evidenceSha256: digest(changed), evidenceBytes: Buffer.byteLength(changed) });
+  await writeFile(join(saved.runDirectory, "capture.json"), manifest);
+  await writeFile(join(saved.runDirectory, "capture.sha256"), digest(manifest) + "\n");
+  await assert.rejects(readArtifactCapture(saved.runDirectory), /invalid TA JavaScript evidence/i);
+});

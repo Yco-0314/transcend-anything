@@ -1,0 +1,91 @@
+[
+  {
+    "id": "named-import",
+    "suite": "development",
+    "directory": "development/named-import",
+    "expected": [
+      {
+        "kind": "import",
+        "file": "entry.js",
+        "specifier": "./format.js",
+        "imported": "format",
+        "exported": null,
+        "source": "format",
+        "byteStart": 9,
+        "byteEnd": 15
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "named-reexport",
+    "suite": "development",
+    "directory": "development/named-reexport",
+    "expected": [
+      {
+        "kind": "named-reexport",
+        "file": "entry.js",
+        "specifier": "./format.js",
+        "imported": "format",
+        "exported": "render",
+        "source": "format as render",
+        "byteStart": 9,
+        "byteEnd": 25
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "alias-reexport",
+    "suite": "holdout",
+    "directory": "holdout/alias-reexport",
+    "expected": [
+      {
+        "kind": "import",
+        "file": "entry.js",
+        "specifier": "./format.js",
+        "imported": "format",
+        "exported": null,
+        "source": "format as decorate",
+        "byteStart": 44,
+        "byteEnd": 62
+      },
+      {
+        "kind": "named-reexport",
+        "file": "entry.js",
+        "specifier": "./format.js",
+        "imported": "format",
+        "exported": "style",
+        "source": "format as style",
+        "byteStart": 96,
+        "byteEnd": 111
+      },
+      {
+        "kind": "named-reexport",
+        "file": "entry.js",
+        "specifier": "./format.js",
+        "imported": "format",
+        "exported": "render",
+        "source": "format as render",
+        "byteStart": 115,
+        "byteEnd": 131
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "dynamic-import",
+    "suite": "holdout",
+    "directory": "holdout/dynamic-import",
+    "expected": [],
+    "expectedUnknowns": [
+      {
+        "file": "entry.js",
+        "reason": "dynamic-import-target",
+        "source": "import(name)",
+        "byteStart": 56,
+        "byteEnd": 68
+      }
+    ]
+  }
+]

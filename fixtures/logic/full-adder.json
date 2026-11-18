@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "inputs": ["a", "b", "carryIn"],
+  "outputs": [
+    {
+      "name": "sum",
+      "baseline": ["not", ["not", ["and", true, ["xor", ["xor", "a", "b"], "carryIn"]]]],
+      "expected": "01101001"
+    },
+    {
+      "name": "carry",
+      "baseline": ["or", ["or", ["and", "a", "b"], ["and", "carryIn", ["or", "a", "b"]]], false],
+      "expected": "00010111"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+[
+  {
+    "id": "development",
+    "suite": "development",
+    "directory": "development",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "queue.js",
+        "specifier": "./render.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./render.js\")",
+        "byteStart": 31,
+        "byteEnd": 52
+      },
+      {
+        "kind": "dynamic-import",
+        "file": "queue.js",
+        "specifier": "./render.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./render.js\")",
+        "byteStart": 82,
+        "byteEnd": 103
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "reference",
+    "suite": "development",
+    "directory": "reference",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "retry.js",
+        "specifier": "./retry-worker.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./retry-worker.js\")",
+        "byteStart": 33,
+        "byteEnd": 60
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "held-out",
+    "suite": "holdout",
+    "directory": "held-out",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "gallery.js",
+        "specifier": "./jpeg.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./jpeg.js\")",
+        "byteStart": 27,
+        "byteEnd": 46
+      },
+      {
+        "kind": "dynamic-import",
+        "file": "gallery.js",
+        "specifier": "./catalog.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./catalog.js\")",
+        "byteStart": 75,
+        "byteEnd": 97
+      },
+      {
+        "kind": "dynamic-import",
+        "file": "print.js",
+        "specifier": "./jpeg.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./jpeg.js\")",
+        "byteStart": 45,
+        "byteEnd": 64
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "control",
+    "suite": "holdout",
+    "directory": "control",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "health.js",
+        "specifier": "./health-check.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./health-check.js\")",
+        "byteStart": 26,
+        "byteEnd": 53
+      }
+    ],
+    "expectedUnknowns": []
+  }
+]

@@ -1,0 +1,3 @@
+{"id":"invoice-1","text":"credit invoice","queue":"accounts"}
+{"id":"invoice-2","text":"invoice balance","queue":"accounts"}
+{"id":"parcel-1","text":"parcel delivery","queue":"shipping"}

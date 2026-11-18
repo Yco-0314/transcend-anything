@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "evidence": "fixture",
+  "model": "hand-authored-routing-catalog-v1",
+  "actions": ["default", "route-by-request"],
+  "attemptBudget": 2,
+  "deadlineMs": 1000,
+  "rounds": [
+    {
+      "id": "support-rollout",
+      "family": "support-routing",
+      "kind": "workflow",
+      "phase": "development",
+      "developmentCases": [
+        {"id": "support-training", "input": {"topic": "setup", "requestedQueue": "technical"}, "expected": {"queue": "technical"}}
+      ],
+      "cases": [
+        {"id": "support-score", "input": {"topic": "training", "requestedQueue": "technical"}, "expected": {"queue": "technical"}},
+        {"id": "support-default", "input": {"topic": "general-contact"}, "expected": {"queue": "triage"}, "protected": true}
+      ],
+      "candidates": {
+        "default": {"defaultQueue": "triage", "rules": []},
+        "route-by-request": {"defaultQueue": "triage", "rules": [
+          {"when": {"requestedQueue": "technical"}, "then": {"queue": "technical"}}
+        ]}
+      }
+    },
+    {
+      "id": "account-rollout",
+      "family": "support-routing",
+      "kind": "workflow",
+      "phase": "holdout",
+      "developmentCases": [
+        {"id": "account-training", "input": {"topic": "sign-in", "requestedQueue": "account"}, "expected": {"queue": "account"}}
+      ],
+      "cases": [
+        {"id": "account-score", "input": {"topic": "profile-update", "requestedQueue": "account"}, "expected": {"queue": "account"}},
+        {"id": "account-default", "input": {"topic": "password-question"}, "expected": {"queue": "triage"}, "protected": true}
+      ],
+      "candidates": {
+        "default": {"defaultQueue": "triage", "rules": []},
+        "route-by-request": {"defaultQueue": "triage", "rules": [
+          {"when": {"requestedQueue": "account"}, "then": {"queue": "account"}}
+        ]}
+      }
+    },
+    {
+      "id": "billing-rollout",
+      "family": "billing-routing",
+      "kind": "workflow",
+      "phase": "holdout",
+      "developmentCases": [
+        {"id": "billing-training", "input": {"topic": "taxes", "requestedQueue": "billing"}, "expected": {"queue": "billing"}}
+      ],
+      "cases": [
+        {"id": "billing-score", "input": {"topic": "payment", "requestedQueue": "billing"}, "expected": {"queue": "billing"}},
+        {"id": "billing-default", "input": {"topic": "invoice-info"}, "expected": {"queue": "triage"}, "protected": true}
+      ],
+      "candidates": {
+        "default": {"defaultQueue": "triage", "rules": []},
+        "route-by-request": {"defaultQueue": "triage", "rules": [
+          {"when": {"requestedQueue": "billing"}, "then": {"queue": "billing"}}
+        ]}
+      }
+    }
+  ]
+}

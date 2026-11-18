@@ -1,0 +1,271 @@
+name: Verify installed TA package
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 24.22.1
+
+jobs:
+  build:
+    name: Clean package build ${{ matrix.replica }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      artifact-a: ${{ steps.upload-a.outputs.artifact-id }}
+      artifact-b: ${{ steps.upload-b.outputs.artifact-id }}
+    strategy:
+      matrix:
+        replica: [a, b]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - name: Verify release tag matches the package version
+        if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          test "$GITHUB_REF_NAME" = "v$version"
+      - name: Build in a fresh Git source export
+        env:
+          TA_RELEASE_BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}.${{ matrix.replica }}
+        run: node scripts/release-package.mjs build "$GITHUB_SHA" "$RUNNER_TEMP/ta-build"
+      - id: upload-a
+        if: matrix.replica == 'a'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ta-build-a-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ta-build
+          if-no-files-found: error
+      - id: upload-b
+        if: matrix.replica == 'b'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ta-build-b-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ta-build
+          if-no-files-found: error
+
+  package:
+    name: Compare independent builds byte for byte
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      sha256: ${{ steps.compare.outputs.sha256 }}
+      filename: ${{ steps.compare.outputs.filename }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-a }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/ta-build-a
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-b }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/ta-build-b
+      - id: compare
+        run: |
+          node scripts/release-package.mjs compare "$GITHUB_SHA" \
+            "$RUNNER_TEMP/ta-build-a" "$RUNNER_TEMP/ta-build-b" "$RUNNER_TEMP/ta-package"
+      - id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ta-package-${{ github.run_attempt }}
+          overwrite: true
+          path: ${{ runner.temp }}/ta-package
+          if-no-files-found: error
+
+  verify:
+    name: Native package acceptance (${{ matrix.id }})
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { host: macos-15, platform: darwin, arch: arm64, id: darwin-arm64 }
+          - { host: ubuntu-24.04-arm, platform: linux, arch: arm64, id: linux-arm64 }
+          - { host: ubuntu-24.04, platform: linux, arch: x64, id: linux-x64 }
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact-id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/ta-package
+      - name: Check operating system and architecture
+        env:
+          EXPECTED_PLATFORM: ${{ matrix.platform }}
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: node scripts/release-package.mjs runtime "$EXPECTED_PLATFORM" "$EXPECTED_ARCH"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - name: Run source tests
+        env:
+          RECEIPT_ID: ${{ matrix.id }}
+        run: npm test > "$RUNNER_TEMP/test-$RECEIPT_ID.log" 2>&1 || { cat "$RUNNER_TEMP/test-$RECEIPT_ID.log"; exit 1; }
+      - name: Verify the reproduced tarball in a clean offline consumer
+        env:
+          EXPECTED_PACKAGE_SHA256: ${{ needs.package.outputs.sha256 }}
+          PACKAGE_FILENAME: ${{ needs.package.outputs.filename }}
+          RECEIPT_ID: ${{ matrix.id }}
+        run: |
+          artifact_dir="$RUNNER_TEMP/ta-package"
+          node scripts/release-package.mjs check-package "$artifact_dir" "$PACKAGE_FILENAME" "$EXPECTED_PACKAGE_SHA256"
+          npm run --silent verify:package -- "$artifact_dir/$PACKAGE_FILENAME" > "$RUNNER_TEMP/receipt-$RECEIPT_ID.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ta-receipt-${{ matrix.id }}
+          overwrite: true
+          path: |
+            ${{ runner.temp }}/receipt-${{ matrix.id }}.json
+            ${{ runner.temp }}/test-${{ matrix.id }}.log
+          if-no-files-found: error
+
+  release-candidate:
+    name: Assemble verified candidate downloads
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    needs: [package, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact-id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/ta-package
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: ta-receipt-*
+          path: ${{ runner.temp }}/ta-receipts
+      - name: Assemble tarball, source archive, checksums, runtime SBOM and acceptance receipts
+        env:
+          EXPECTED_PACKAGE_SHA256: ${{ needs.package.outputs.sha256 }}
+          PACKAGE_FILENAME: ${{ needs.package.outputs.filename }}
+        run: |
+          node scripts/release-package.mjs check-package "$RUNNER_TEMP/ta-package" "$PACKAGE_FILENAME" "$EXPECTED_PACKAGE_SHA256"
+          node scripts/release-package.mjs assemble "$GITHUB_SHA" \
+            "$RUNNER_TEMP/ta-package" "$RUNNER_TEMP/ta-receipts" "$RUNNER_TEMP/ta-release-candidate"
+      - id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ta-release-candidate-${{ github.ref_name }}
+          overwrite: true
+          path: ${{ runner.temp }}/ta-release-candidate
+          if-no-files-found: error
+
+  attest-candidate:
+    name: Sign candidate provenance and SBOM
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v') && vars.TA_ENABLE_RELEASE_ATTESTATIONS == 'true'
+    needs: [package, release-candidate]
+    environment: release-attestation
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - name: Enforce protected release tag and reviewed commit
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$GITHUB_REF_PROTECTED" != true ]; then
+            echo "Configure an active release tag ruleset before signing." >&2
+            exit 1
+          fi
+          default_commit="$(git rev-parse --verify "refs/remotes/origin/$DEFAULT_BRANCH^{commit}")"
+          node scripts/check-public-release.mjs "$GITHUB_REF_NAME" "$GITHUB_SHA" "$default_commit"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.release-candidate.outputs.artifact-id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/ta-release-candidate
+      - name: Confirm the accepted subject digest
+        env:
+          EXPECTED_PACKAGE_SHA256: ${{ needs.package.outputs.sha256 }}
+          PACKAGE_FILENAME: ${{ needs.package.outputs.filename }}
+        run: |
+          cd "$RUNNER_TEMP/ta-release-candidate"
+          sha256sum -c SHA256SUMS
+          printf '%s  %s\n' "$EXPECTED_PACKAGE_SHA256" "$PACKAGE_FILENAME" | sha256sum -c -
+      - id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: |
+            ${{ runner.temp }}/ta-release-candidate/${{ needs.package.outputs.filename }}
+            ${{ runner.temp }}/ta-release-candidate/*-source.tar.gz
+            ${{ runner.temp }}/ta-release-candidate/SHA256SUMS
+      - id: sbom
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: ${{ runner.temp }}/ta-release-candidate/${{ needs.package.outputs.filename }}
+          sbom-path: ${{ runner.temp }}/ta-release-candidate/runtime-npm-sbom.cdx.json
+      - name: Preserve distinct attestation bundles
+        env:
+          PROVENANCE_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+          SBOM_BUNDLE: ${{ steps.sbom.outputs.bundle-path }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ta-attestations"
+          cp "$PROVENANCE_BUNDLE" "$RUNNER_TEMP/ta-attestations/provenance.sigstore.json"
+          cp "$SBOM_BUNDLE" "$RUNNER_TEMP/ta-attestations/runtime-sbom.sigstore.json"
+      - name: Verify signed release subjects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_FILENAME: ${{ needs.package.outputs.filename }}
+        run: |
+          cd "$RUNNER_TEMP/ta-release-candidate"
+          attestation_dir="$RUNNER_TEMP/ta-attestations"
+          identity=(--repo "$GITHUB_REPOSITORY"
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/verify-package.yml"
+            --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners)
+          for artifact in "$PACKAGE_FILENAME" "${PACKAGE_FILENAME%.tgz}-source.tar.gz" SHA256SUMS; do
+            gh attestation verify "$artifact" "${identity[@]}" --bundle "$attestation_dir/provenance.sigstore.json"
+          done
+          gh attestation verify "$PACKAGE_FILENAME" "${identity[@]}" --bundle "$attestation_dir/runtime-sbom.sigstore.json" \
+            --predicate-type https://cyclonedx.org/bom
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ta-release-attestations-${{ github.ref_name }}
+          overwrite: true
+          path: ${{ runner.temp }}/ta-attestations
+          if-no-files-found: error

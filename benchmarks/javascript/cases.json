@@ -1,0 +1,77 @@
+[
+  {
+    "id": "palette-preview",
+    "directory": "palette-preview",
+    "expected": [
+      {
+        "kind": "named-reexport",
+        "file": "entry.js",
+        "specifier": "./palette.js",
+        "imported": "accent",
+        "exported": "brandAccent",
+        "byteStart": 49,
+        "byteEnd": 70
+      },
+      {
+        "kind": "dynamic-import",
+        "file": "entry.js",
+        "specifier": "./theme-defaults.js",
+        "imported": null,
+        "exported": null,
+        "byteStart": 163,
+        "byteEnd": 192
+      },
+      {
+        "kind": "unknown",
+        "file": "entry.js",
+        "specifier": null,
+        "imported": null,
+        "exported": null,
+        "byteStart": 228,
+        "byteEnd": 245
+      }
+    ]
+  },
+  {
+    "id": "inventory-summary",
+    "directory": "inventory-summary",
+    "expected": [
+      {
+        "kind": "named-reexport",
+        "file": "entry.js",
+        "specifier": "./counts.js",
+        "imported": "label",
+        "exported": "inventoryLabel",
+        "byteStart": 86,
+        "byteEnd": 109
+      },
+      {
+        "kind": "named-reexport",
+        "file": "entry.js",
+        "specifier": "./counts.js",
+        "imported": "unit",
+        "exported": "inventoryUnit",
+        "byteStart": 113,
+        "byteEnd": 134
+      },
+      {
+        "kind": "dynamic-import",
+        "file": "entry.js",
+        "specifier": "./status.js",
+        "imported": null,
+        "exported": null,
+        "byteStart": 231,
+        "byteEnd": 260
+      },
+      {
+        "kind": "unknown",
+        "file": "entry.js",
+        "specifier": null,
+        "imported": null,
+        "exported": null,
+        "byteStart": 288,
+        "byteEnd": 320
+      }
+    ]
+  }
+]

@@ -1,0 +1,129 @@
+{
+  "origin": "TA-authored synthetic source, revision 2",
+  "samples": [
+    {
+      "id": "anchor",
+      "role": "protected",
+      "files": [
+        {
+          "path": "entry.mjs",
+          "sha256": "7d0dcfa3834e0598327f2535f857861762d462f9cd7ae48239570777e5b83d22"
+        },
+        {
+          "path": "local-label.js",
+          "sha256": "304b3e417c8a09b5ffaceed1601d770f2e79dbe8645365d5a71a25a8c609e837"
+        }
+      ],
+      "expectedDynamicSpecifiers": [
+        null
+      ]
+    },
+    {
+      "id": "relative-dev",
+      "role": "development",
+      "files": [
+        {
+          "path": "entry.mjs",
+          "sha256": "72e139023add6cdc42fc3988302ad7f96e61d876a07e452c22b4a0c83e8c13ea"
+        }
+      ],
+      "expectedDynamicSpecifiers": [
+        "./listed-panel.js"
+      ]
+    },
+    {
+      "id": "relative-gate",
+      "role": "gate",
+      "files": [
+        {
+          "path": "entry.mjs",
+          "sha256": "72c4e1977dfab6876a3e4e811844bf72bfb9a3390817d4da54d1c1dcbd934a6d"
+        }
+      ],
+      "expectedDynamicSpecifiers": [
+        "./named-pane.mjs"
+      ]
+    },
+    {
+      "id": "package-dev",
+      "role": "development",
+      "files": [
+        {
+          "path": "entry.mjs",
+          "sha256": "67b0b4e30c71d2f6fe93ce5d081457fb84f10a6b7f90c93fdfdb359689f89af8"
+        }
+      ],
+      "expectedDynamicSpecifiers": [
+        "sample-widget-kit"
+      ]
+    },
+    {
+      "id": "package-gate",
+      "role": "gate",
+      "files": [
+        {
+          "path": "entry.mjs",
+          "sha256": "3186073a29d644b8e7dca866fa0fab391d4904a1c184049d9635bddbea6c1dfe"
+        }
+      ],
+      "expectedDynamicSpecifiers": [
+        "@sample/menu/rules"
+      ]
+    },
+    {
+      "id": "node-dev",
+      "role": "development",
+      "files": [
+        {
+          "path": "entry.mjs",
+          "sha256": "1f0b045a89a162b82eca9ebb37b2c783c4cd745dff84a70930e644bc3102c90b"
+        }
+      ],
+      "expectedDynamicSpecifiers": [
+        "node:os"
+      ]
+    },
+    {
+      "id": "node-gate",
+      "role": "gate",
+      "files": [
+        {
+          "path": "entry.mjs",
+          "sha256": "a1cf7b9aeea72096d9bedf32dbe6f9f9bb2326aae9737149b22b559d802943a6"
+        }
+      ],
+      "expectedDynamicSpecifiers": [
+        "node:crypto"
+      ]
+    },
+    {
+      "id": "relative-holdout",
+      "role": "holdout",
+      "files": [
+        {
+          "path": "entry.mjs",
+          "sha256": "9dcdd85a464dffc0cf2e38b13da690cc42dca6209870e4d01a5e18c5182780ea"
+        }
+      ],
+      "expectedDynamicSpecifiers": [
+        "./layout.mjs",
+        "../theme.js"
+      ]
+    },
+    {
+      "id": "builtin-holdout",
+      "role": "holdout",
+      "files": [
+        {
+          "path": "entry.mjs",
+          "sha256": "937b7459bcbd1c05657ca0a8115a5f8ecddb40b6a0ab3ad6a0d3794cf824f33f"
+        }
+      ],
+      "expectedDynamicSpecifiers": [
+        "./preview.js",
+        "node:fs/promises",
+        "test-renderer"
+      ]
+    }
+  ]
+}

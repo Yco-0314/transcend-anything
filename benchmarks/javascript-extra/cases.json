@@ -1,0 +1,44 @@
+[
+  {
+    "id": "report-views",
+    "directory": "report-views",
+    "expected": [
+      {
+        "kind": "named-reexport",
+        "file": "entry.js",
+        "specifier": "./labels.js",
+        "imported": "title",
+        "exported": "reportTitle",
+        "byteStart": 51,
+        "byteEnd": 71
+      },
+      {
+        "kind": "dynamic-import",
+        "file": "entry.js",
+        "specifier": "./report-data.js",
+        "imported": null,
+        "exported": null,
+        "byteStart": 182,
+        "byteEnd": 208
+      },
+      {
+        "kind": "dynamic-import",
+        "file": "entry.js",
+        "specifier": "./report-data.js",
+        "imported": null,
+        "exported": null,
+        "byteStart": 332,
+        "byteEnd": 358
+      },
+      {
+        "kind": "unknown",
+        "file": "entry.js",
+        "specifier": null,
+        "imported": null,
+        "exported": null,
+        "byteStart": 397,
+        "byteEnd": 415
+      }
+    ]
+  }
+]

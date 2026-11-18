@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "format": "jsonl",
+  "idField": "notice",
+  "whenFields": {
+    "topic": "lane"
+  },
+  "actionField": "state",
+  "actions": {
+    "maintenance": {
+      "queue": "reserve"
+    },
+    "available": {
+      "queue": "primary"
+    }
+  }
+}

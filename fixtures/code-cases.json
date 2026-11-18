@@ -1,0 +1,54 @@
+[
+  {
+    "id": "dynamic-literal-format",
+    "suite": "development",
+    "directory": "development/dynamic-literal",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "entry.js",
+        "specifier": "./format.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./format.js\")",
+        "byteStart": 32,
+        "byteEnd": 53
+      }
+    ],
+    "expectedUnknowns": [
+      {
+        "file": "entry.js",
+        "reason": "dynamic-import-target",
+        "source": "import(name)",
+        "byteStart": 91,
+        "byteEnd": 103
+      }
+    ]
+  },
+  {
+    "id": "dynamic-literal-theme",
+    "suite": "holdout",
+    "directory": "holdout/dynamic-literal",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "entry.js",
+        "specifier": "./theme.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./theme.js\")",
+        "byteStart": 69,
+        "byteEnd": 89
+      }
+    ],
+    "expectedUnknowns": [
+      {
+        "file": "entry.js",
+        "reason": "dynamic-import-target",
+        "source": "import(name)",
+        "byteStart": 130,
+        "byteEnd": 142
+      }
+    ]
+  }
+]

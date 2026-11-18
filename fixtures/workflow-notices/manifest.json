@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "base": {
+    "defaultQueue": "unassigned",
+    "rules": [
+      {
+        "when": {
+          "topic": "linux-x64"
+        },
+        "then": {
+          "queue": "primary"
+        }
+      }
+    ]
+  },
+  "matchFields": [
+    "topic"
+  ],
+  "sources": [
+    {
+      "id": "runner-status",
+      "file": "runner-status.jsonl",
+      "sha256": "621ca2dcb5d07d79586c5e1af11daa132a92ceb82cf546555d4c2918adb740ba",
+      "url": "https://example.org/build/runner-status",
+      "availableAt": "2025-04-07T09:00:00Z",
+      "changesFile": "mapping.json",
+      "changesSha256": "f60a207e478f07e78a896d5e6d2c1e91d65d6aaba39bc402d7d93dc576808ea5"
+    }
+  ]
+}

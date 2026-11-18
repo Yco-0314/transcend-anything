@@ -1,0 +1,24 @@
+name: Report a bug
+description: Report a reproducible problem with TA
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: Version and environment
+      description: Include the TA version or package SHA-256, Node.js version, OS and architecture.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Provide the command and a sanitized sample or a bundled fixture. Send vulnerabilities through the private channel in the security policy.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and observed behavior
+      description: Include any exit status and sanitized output.
+    validations:
+      required: true

@@ -1,0 +1,70 @@
+{
+  "name": "transcend-anything",
+  "version": "0.1.0",
+  "description": "Test changes to code and workflows on the same inputs, replay the evidence, and roll back with a local CLI.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Yco-0314/transcend-anything.git"
+  },
+  "homepage": "https://github.com/Yco-0314/transcend-anything#readme",
+  "bugs": {
+    "url": "https://github.com/Yco-0314/transcend-anything/issues"
+  },
+  "type": "module",
+  "bin": {
+    "ta": "dist/cli.js"
+  },
+  "files": [
+    "dist/",
+    "fixtures/",
+    "benchmarks/",
+    "examples/routing-demo.sh",
+    "examples/learned-rule-demo.mjs",
+    "examples/probe-demo.mjs",
+    "policy.json",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "PROVENANCE.md",
+    "docs/pilot-protocol.md",
+    "docs/cli-contract.md",
+    "docs/first-run.md",
+    "docs/production-operations.md",
+    "docs/public-release.md",
+    "docs/adr/0001-public-interfaces.md",
+    "docs/releases/v0.1.0.md",
+    "docs/computation-roadmap.md",
+    "docs/u16-language.md"
+  ],
+  "engines": {
+    "node": "^24.22.1"
+  },
+  "publishConfig": {
+    "tag": "next"
+  },
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.build.json --noEmit",
+    "build": "node scripts/build.mjs",
+    "prepack": "npm run build",
+    "verify:package": "node scripts/verify-package.mjs",
+    "analyze": "node src/cli.ts analyze",
+    "evaluate": "node src/cli.ts evaluate",
+    "iterate": "node src/cli.ts iterate",
+    "test": "node --test --test-concurrency=2 test/*.test.ts",
+    "replay": "node src/cli.ts replay",
+    "code-trial": "node src/cli.ts code-trial",
+    "engine-trial": "node src/cli.ts engine-trial",
+    "strategy-trial": "node src/cli.ts strategy-trial",
+    "benchmark": "node src/cli.ts benchmark",
+    "promotion-check": "node src/cli.ts promotion-check",
+    "promote": "node src/cli.ts promote",
+    "release-status": "node src/cli.ts release-status",
+    "rollback": "node src/cli.ts rollback",
+    "object-trial": "node src/cli.ts object-trial"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,84 @@
+[
+  {
+    "id": "development",
+    "suite": "development",
+    "directory": "development",
+    "expected": [
+      {
+        "kind": "named-reexport",
+        "file": "daily.js",
+        "specifier": "./statistics.js",
+        "imported": "mean",
+        "exported": "average",
+        "source": "mean as average",
+        "byteStart": 9,
+        "byteEnd": 24
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "reference",
+    "suite": "development",
+    "directory": "reference",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "bootstrap.js",
+        "specifier": "./state.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./state.js\")",
+        "byteStart": 25,
+        "byteEnd": 45
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "held-out",
+    "suite": "holdout",
+    "directory": "held-out",
+    "expected": [
+      {
+        "kind": "named-reexport",
+        "file": "public.js",
+        "specifier": "./parser.js",
+        "imported": "parse",
+        "exported": "parseReport",
+        "source": "parse as parseReport",
+        "byteStart": 9,
+        "byteEnd": 29
+      },
+      {
+        "kind": "named-reexport",
+        "file": "public.js",
+        "specifier": "./lines.js",
+        "imported": "trim",
+        "exported": "stripHeader",
+        "source": "trim as stripHeader",
+        "byteStart": 61,
+        "byteEnd": 80
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "control",
+    "suite": "holdout",
+    "directory": "control",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "backup.js",
+        "specifier": "./local-store.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./local-store.js\")",
+        "byteStart": 28,
+        "byteEnd": 54
+      }
+    ],
+    "expectedUnknowns": []
+  }
+]

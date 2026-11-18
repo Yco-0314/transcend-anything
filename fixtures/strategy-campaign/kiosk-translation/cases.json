@@ -1,0 +1,74 @@
+[
+  {
+    "id": "development",
+    "suite": "development",
+    "directory": "development",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "welcome.js",
+        "specifier": "./terms.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./terms.js\")",
+        "byteStart": 73,
+        "byteEnd": 93
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "reference",
+    "suite": "development",
+    "directory": "reference",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "buttons.js",
+        "specifier": "./button-labels.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./button-labels.js\")",
+        "byteStart": 26,
+        "byteEnd": 54
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "held-out",
+    "suite": "holdout",
+    "directory": "held-out",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "payment.js",
+        "specifier": "./terminal.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./terminal.js\")",
+        "byteStart": 108,
+        "byteEnd": 131
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "control",
+    "suite": "holdout",
+    "directory": "control",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "receipt.js",
+        "specifier": "./paper.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./paper.js\")",
+        "byteStart": 35,
+        "byteEnd": 55
+      }
+    ],
+    "expectedUnknowns": []
+  }
+]

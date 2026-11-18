@@ -1,0 +1,5 @@
+{"id":"a1","text":"invoice credit note","context":"accounts desk","queue":"accounts"}
+{"id":"a2","text":"refund balance","context":"accounts desk","queue":"accounts"}
+{"id":"s1","text":"parcel delivery","context":"accounts desk","queue":"shipping"}
+{"id":"s2","text":"track delayed parcel","queue":"shipping"}
+{"id":"s3","text":"delivery tracking number","queue":"shipping"}

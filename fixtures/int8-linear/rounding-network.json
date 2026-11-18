@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "rounding": "infer",
+  "layout": "direct",
+  "layers": [
+    { "weights": [[1]], "bias": [0], "inputZeroPoint": 0, "outputZeroPoint": 0,
+      "multipliers": [1073741824], "rightShifts": [1], "activationMin": -128, "activationMax": 127 },
+    { "weights": [[1]], "bias": [0], "inputZeroPoint": 0, "outputZeroPoint": 0,
+      "multipliers": [1073741824], "rightShifts": [1], "activationMin": -128, "activationMax": 127 }
+  ],
+  "inputs": [[0], [4]],
+  "expected": [[0], [1]],
+  "layerExamples": [
+    { "inputs": [[1]], "expected": [[0]] },
+    { "inputs": [[1]], "expected": [[1]] }
+  ]
+}

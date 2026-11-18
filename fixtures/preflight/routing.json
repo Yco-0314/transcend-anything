@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "mode": "synthetic",
+  "id": "routing-placebo",
+  "domain": "workflow",
+  "protocol": {
+    "primaryMetric": "paired-exact-pass-rate",
+    "pairedEffectFloor": 0.25,
+    "operatorBudgetSeconds": 600
+  },
+  "reference": {
+    "defaultQueue": "general",
+    "rules": [
+      { "when": { "priority": "urgent" }, "then": { "queue": "urgent" } },
+      { "when": { "topic": "returns" }, "then": { "queue": "support" } }
+    ]
+  },
+  "weakControl": {
+    "defaultQueue": "general",
+    "rules": [
+      { "when": { "priority": "urgent" }, "then": { "queue": "urgent" } }
+    ]
+  },
+  "anchor": [
+    { "id": "anchor", "input": { "topic": "returns", "priority": "urgent" }, "expected": { "queue": "urgent" }, "protected": true }
+  ],
+  "rounds": [
+    {
+      "development": [
+        { "id": "develop-first", "input": { "topic": "returns" }, "expected": { "queue": "support" } }
+      ],
+      "holdout": [
+        { "id": "sealed-first", "input": { "topic": "returns", "priority": "normal" }, "expected": { "queue": "support" } }
+      ]
+    },
+    {
+      "development": [
+        { "id": "sealed-first", "input": { "topic": "returns", "priority": "normal" }, "expected": { "queue": "support" } }
+      ],
+      "holdout": [
+        { "id": "sealed-second", "input": { "topic": "returns", "priority": "low" }, "expected": { "queue": "support" } },
+        { "id": "sealed-third", "input": { "topic": "policy" }, "expected": { "queue": "general" } }
+      ]
+    }
+  ]
+}

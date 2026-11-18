@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "policyAttempts": 2,
+  "workBudget": 20000,
+  "rounds": [
+    {
+      "id": "round-1",
+      "development": [
+        { "id": "cnf-1", "family": "cnf-sat", "input": { "variables": 6, "clauses": [[1], [2,-3], [3,-4]] } },
+        { "id": "path-1", "family": "weighted-path", "input": { "vertices": 4, "source": 0, "target": 3, "edges": [[0,1,3], [0,2,1], [2,1,1], [1,3,1], [2,3,8]] } }
+      ],
+      "holdout": [
+        { "id": "cnf-2", "family": "cnf-sat", "input": { "variables": 6, "clauses": [[1], [2,-4], [3,-4]] } },
+        { "id": "path-2", "family": "weighted-path", "input": { "vertices": 4, "source": 0, "target": 3, "edges": [[0,1,4], [0,2,1], [2,1,1], [1,3,1], [2,3,8]] } }
+      ]
+    },
+    {
+      "id": "round-2",
+      "development": [
+        { "id": "cnf-3", "family": "cnf-sat", "input": { "variables": 6, "clauses": [[1], [2,-5], [3,-4]] } },
+        { "id": "path-3", "family": "weighted-path", "input": { "vertices": 4, "source": 0, "target": 3, "edges": [[0,1,5], [0,2,1], [2,1,1], [1,3,1], [2,3,8]] } }
+      ],
+      "holdout": [
+        { "id": "cnf-4", "family": "cnf-sat", "input": { "variables": 6, "clauses": [[1], [2,-6], [3,-4]] } },
+        { "id": "path-4", "family": "weighted-path", "input": { "vertices": 4, "source": 0, "target": 3, "edges": [[0,1,6], [0,2,1], [2,1,1], [1,3,1], [2,3,8]] } }
+      ]
+    },
+    {
+      "id": "round-3",
+      "development": [
+        { "id": "cnf-5", "family": "cnf-sat", "input": { "variables": 6, "clauses": [[1], [2,-1], [3,-4], [3]] } },
+        { "id": "path-5", "family": "weighted-path", "input": { "vertices": 4, "source": 0, "target": 3, "edges": [[0,1,7], [0,2,1], [2,1,1], [1,3,1], [2,3,8]] } }
+      ],
+      "holdout": [
+        { "id": "cnf-6", "family": "cnf-sat", "input": { "variables": 6, "clauses": [[1], [2,-1], [3,-4], [4]] } },
+        { "id": "path-6", "family": "weighted-path", "input": { "vertices": 4, "source": 0, "target": 3, "edges": [[0,1,8], [0,2,1], [2,1,1], [1,3,1], [2,3,8]] } }
+      ]
+    }
+  ]
+}

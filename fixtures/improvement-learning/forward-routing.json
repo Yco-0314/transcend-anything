@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 2,
+  "evidence": "fixture",
+  "model": "request-routing",
+  "actions": ["by-topic", "by-request"],
+  "fixedAction": "by-request",
+  "attemptBudget": 2,
+  "deadlineMs": 3000,
+  "rounds": [
+    {
+      "id": "seed", "family": "request-routing", "kind": "workflow", "phase": "development",
+      "developmentCases": [
+        {"id":"seed-review","input":{"topic":"invoice","requestedQueue":"orders","priority":"normal"},"expected":{"queue":"accounts"}}
+      ],
+      "cases": [
+        {"id":"seed-score","input":{"topic":"order","requestedQueue":"accounts","priority":"normal"},"expected":{"queue":"orders"}}
+      ],
+      "candidates": {
+        "by-topic": {"defaultQueue":"triage","rules":[{"when":{"topic":"invoice"},"then":{"queue":"accounts"}},{"when":{"topic":"order"},"then":{"queue":"orders"}}]},
+        "by-request": {"defaultQueue":"triage","rules":[{"when":{"requestedQueue":"accounts"},"then":{"queue":"accounts"}},{"when":{"requestedQueue":"orders"},"then":{"queue":"orders"}}]}
+      }
+    },
+    {
+      "id": "june", "family": "request-routing", "kind": "workflow", "phase": "holdout",
+      "developmentCases": [
+        {"id":"june-review","input":{"topic":"invoice","requestedQueue":"orders","priority":"high"},"expected":{"queue":"orders"}}
+      ],
+      "cases": [
+        {"id":"june-order","input":{"topic":"order","requestedQueue":"accounts","priority":"high"},"expected":{"queue":"accounts"}},
+        {"id":"june-general","input":{"topic":"password"},"expected":{"queue":"triage"},"protected":true}
+      ],
+      "candidates": {
+        "by-topic": {"defaultQueue":"triage","rules":[{"when":{"topic":"invoice"},"then":{"queue":"accounts"}},{"when":{"topic":"order"},"then":{"queue":"orders"}}]},
+        "by-request": {"defaultQueue":"triage","rules":[{"when":{"requestedQueue":"accounts"},"then":{"queue":"accounts"}},{"when":{"requestedQueue":"orders"},"then":{"queue":"orders"}}]}
+      }
+    },
+    {
+      "id": "july", "family": "request-routing", "kind": "workflow", "phase": "holdout",
+      "developmentCases": [
+        {"id":"july-review","input":{"topic":"order","requestedQueue":"accounts","priority":"low"},"expected":{"queue":"accounts"}}
+      ],
+      "cases": [
+        {"id":"july-invoice","input":{"topic":"invoice","requestedQueue":"orders","priority":"low"},"expected":{"queue":"orders"}},
+        {"id":"july-general","input":{"topic":"address"},"expected":{"queue":"triage"},"protected":true}
+      ],
+      "candidates": {
+        "by-topic": {"defaultQueue":"triage","rules":[{"when":{"topic":"invoice"},"then":{"queue":"accounts"}},{"when":{"topic":"order"},"then":{"queue":"orders"}}]},
+        "by-request": {"defaultQueue":"triage","rules":[{"when":{"requestedQueue":"accounts"},"then":{"queue":"accounts"}},{"when":{"requestedQueue":"orders"},"then":{"queue":"orders"}}]}
+      }
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+[
+  {
+    "id": "development",
+    "suite": "development",
+    "directory": "development",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "name.js",
+        "specifier": "./coordinates.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./coordinates.js\")",
+        "byteStart": 54,
+        "byteEnd": 80
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "reference",
+    "suite": "development",
+    "directory": "reference",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "unit.js",
+        "specifier": "./units.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./units.js\")",
+        "byteStart": 28,
+        "byteEnd": 48
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "held-out",
+    "suite": "holdout",
+    "directory": "held-out",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "legend.js",
+        "specifier": "./scale.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./scale.js\")",
+        "byteStart": 61,
+        "byteEnd": 81
+      }
+    ],
+    "expectedUnknowns": []
+  },
+  {
+    "id": "control",
+    "suite": "holdout",
+    "directory": "control",
+    "expected": [
+      {
+        "kind": "dynamic-import",
+        "file": "grid.js",
+        "specifier": "./grid-row.js",
+        "imported": null,
+        "exported": null,
+        "source": "import(\"./grid-row.js\")",
+        "byteStart": 26,
+        "byteEnd": 49
+      }
+    ],
+    "expectedUnknowns": []
+  }
+]

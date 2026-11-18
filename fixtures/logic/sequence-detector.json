@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "resetState": "idle",
+  "states": [
+    { "id": "idle", "transitions": [{ "next": "zero", "output": 0 }, { "next": "idle-other", "output": 0 }] },
+    { "id": "idle-other", "transitions": [{ "next": "zero-other", "output": 0 }, { "next": "idle", "output": 0 }] },
+    { "id": "zero", "transitions": [{ "next": "zero-other", "output": 0 }, { "next": "idle", "output": 1 }] },
+    { "id": "zero-other", "transitions": [{ "next": "zero", "output": 0 }, { "next": "idle-other", "output": 1 }] },
+    { "id": "unused", "transitions": [{ "next": "unused", "output": 1 }, { "next": "unused", "output": 1 }] }
+  ]
+}
