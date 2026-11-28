@@ -78,11 +78,18 @@ try {
   ] });
   const trial = call(previous, source, "improvement-propose", [object, proposal]);
   assert.equal(trial.decision.status, "ready");
-  const paired = call(previous, source, "improvement-run", [object, pairedInput, trial.id]);
+  const policy = await json("production rollout policy", {
+    schemaVersion: 1, minRuns: 1, maxFailedRuns: 0, maxElapsedP95Ms: 30_000, maxAgeMs: 180_000,
+  });
+  const stage = call(previous, source, "improvement-stage", [object, trial.id, policy]);
+  const paired = call(previous, source, "improvement-shadow", [object, stage.rolloutId, "upgrade:pair", pairedInput]).run;
   assert.deepEqual(paired.candidate.output, expected);
   const verdict = await json("matched feedback", { source: "upgrade rehearsal", baseline: rejected, candidate: accepted });
   call(previous, source, "improvement-feedback", [object, paired.id, verdict]);
+  assert.equal(call(previous, source, "improvement-rollout-status", [object]).status, "ready");
   const issued = call(previous, source, "improvement-promote", [object, trial.id]).release;
+  assert.equal(issued.rolloutId, stage.rolloutId);
+  assert.match(issued.qualificationSha256, /^[a-f0-9]{64}$/u);
   const archived = call(previous, source, "improvement-run", [object, pairedInput]);
   assert.deepEqual(archived.baseline.output, expected);
   const backup = call(previous, source, "improvement-backup", [snapshot]);
@@ -119,7 +126,8 @@ try {
   console.log(JSON.stringify({ platform: process.platform, arch: process.arch, node: process.version,
     previous: { version: previous.version, sha256: previous.sha256 },
     candidate: { version: candidate.version, sha256: candidate.sha256 },
-    backupSha256: backup.sha256, releaseId: issued.id, oldRunId: archived.id, candidateRunId: newReceipt.id,
+    backupSha256: backup.sha256, releaseId: issued.id, rolloutId: issued.rolloutId,
+    qualificationSha256: issued.qualificationSha256, oldRunId: archived.id, candidateRunId: newReceipt.id,
     requalificationRequired, preservedOldReplay: true, candidateReplay: true, rollbackReplay: true,
     elapsedMs: Math.round(performance.now() - start) }, null, 2));
 } finally {
