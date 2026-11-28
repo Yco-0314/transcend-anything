@@ -7,7 +7,33 @@ import test from "node:test";
 import { captureArtifact } from "../src/artifact-capture.ts";
 import { readNativeReferences } from "../src/native-references.ts";
 import { observeNativeLanguages } from "../src/native-language.ts";
+import { imagePointerReader } from "../src/native-language-pointers.ts";
 import type { ObjcClass } from "../src/native-language-objc.ts";
+
+test("classic rebases may end on a complete opcode at the exact stream limit", () => {
+  const bytes = Buffer.alloc(0x220);
+  function segment(offset: number, name: string, fileOffset: number, fileSize: number) {
+    bytes.write(name, offset + 8, "ascii");
+    bytes.writeBigUInt64LE(BigInt(fileOffset), offset + 40);
+    bytes.writeBigUInt64LE(BigInt(fileSize), offset + 48);
+    return { value: 0x19, byteOffset: offset, sizeBytes: 72 };
+  }
+  const commands = [segment(32, "__DATA", 0x100, 0x80), segment(104, "__LINKEDIT", 0x200, 0x20),
+    { value: 0x80000022, byteOffset: 176, sizeBytes: 48 }];
+  bytes.writeUInt32LE(0x200, 184);
+  bytes.writeBigUInt64LE(0x100001080n, 0x108);
+  function reader(stream: number[]) {
+    bytes.writeUInt32LE(stream.length, 188);
+    Buffer.from(stream).copy(bytes, 0x200);
+    return imagePointerReader(bytes, commands);
+  }
+  // The macOS linker can finish with DO_REBASE_IMM_TIMES instead of zero padding.
+  const aligned = [0x11, 0x20, 0x08, 0x51, 0x41, 0x41, 0x41, 0x51];
+  assert.equal(reader(aligned)(0x108), 0x100001080);
+  assert.equal(reader([...aligned, 0, 0])(0x108), 0x100001080);
+  assert.throws(() => reader([...aligned, 0, 0x51]), /classic rebase stream/);
+  assert.throws(() => reader([0x11, 0x20, 0x80]), /Unterminated classic rebase integer/);
+});
 
 test("queries immediate local superclasses by file identity after removing the program", { skip: process.platform !== "darwin" }, async t => {
   const dir = await mkdtemp(join(tmpdir(), "ta-class-references-"));
@@ -72,9 +98,10 @@ int main(void) {
 
   execFileSync("xcrun", ["clang", source, "-framework", "Foundation", "-Wl,-no_fixup_chains", "-o", path]);
   const bytes = await readFile(path);
-  const original = observeNativeLanguages(bytes).objcClasses;
-  const ink = original.find(c => c.name === "CanvasInk")!;
-  const tint = original.find(c => c.name === "CanvasTint")!;
+  const original = observeNativeLanguages(bytes);
+  const ink = original.objcClasses.find(c => c.name === "CanvasInk");
+  const tint = original.objcClasses.find(c => c.name === "CanvasTint");
+  assert.ok(ink && tint, original.reason ?? "Expected both local class descriptors.");
   for (const next of [ink, tint]) {
     const damaged = Buffer.from(bytes);
     bytes.copy(damaged, ink.descriptorByteOffset + 8, next.classListByteOffset, next.classListByteOffset + 8);

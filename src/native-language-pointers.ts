@@ -71,7 +71,8 @@ function classicReader(bytes: Buffer, info: NativeCommand, segments: Segment[]) 
       default: throw new Error("Unsupported classic rebase opcode.");
     }
   }
-  need(done && !bytes.subarray(cursor, end).some((b) => b !== 0), "Unterminated or ambiguous classic rebase stream.");
+  // A complete opcode may end exactly at the declared limit. After DONE only padding remains.
+  need(!bytes.subarray(cursor, end).some((b) => b !== 0), "Ambiguous classic rebase stream after terminator.");
   return (at: number) => {
     if (bytes.readBigUInt64LE(at) === 0n && !slots.has(at)) return 0;
     need(slots.has(at), "Objective-C pointer slot is absent from classic rebases.");

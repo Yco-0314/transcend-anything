@@ -121,13 +121,12 @@ test("recovers Objective-C owners, dispatch and inheritance across object symbol
       const stream = omitted.readUInt32LE(info! + 8);
       // Simulate no rebases being declared while all apparent runtime addresses remain intact.
       omitted.fill(0, stream, stream + omitted.readUInt32LE(info! + 12));
-      const noEnd = Buffer.from(stripped);
-      const end = stream + omitted.readUInt32LE(info! + 12);
-      let done = end - 1;
-      while (done > stream && noEnd[done - 1] === 0) done--;
-      noEnd.fill(0x11, done, end);
-      assert.equal(observeNativeLanguages(noEnd).status, "partial");
-      assert.deepEqual(observeNativeLanguages(noEnd).objcClasses, []);
+      // The offset operand of SET_SEGMENT_AND_OFFSET_ULEB ends mid-integer.
+      const truncatedOffset = Buffer.from(stripped);
+      truncatedOffset.writeUInt32LE(2, info! + 12);
+      truncatedOffset.set([0x20, 0x80], stream);
+      assert.equal(observeNativeLanguages(truncatedOffset).status, "partial");
+      assert.deepEqual(observeNativeLanguages(truncatedOffset).objcClasses, []);
     }
     assert.equal(observeNativeLanguages(omitted).status, "partial");
     assert.deepEqual(observeNativeLanguages(omitted).objcClasses, []);
