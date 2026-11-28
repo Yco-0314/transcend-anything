@@ -39,8 +39,24 @@ const commandUsage = [
   "object-trial <baseline-directory> <candidate-directory>",
   "mcp",
   "artifact-capabilities",
+  "measurement-calibrate <training.json>",
+  "measurement-update <calibration-directory> <receipt-sha256> <added-training.json>",
+  "measurement-decide <case.json> <calibration-directory> <receipt-sha256> [--intake <manifest.json> <manifest-sha256>]",
+  "measurement-replay <archive-directory> <receipt-sha256>",
+  "measurement-review <decision-directory> <receipt-sha256> <reference.json>",
+  "measurement-review-replay <review-directory> <receipt-sha256>",
+  "measurement-update-from-review <calibration-directory> <calibration-sha256> <review-directory> <review-sha256>",
+  "field-map-plan <task.json>",
+  "field-map-observe <plan-directory> <receipt-sha256> <observations.json>",
+  "field-map-audit <plan-directory> <receipt-sha256> <checks.json>",
+  "field-map-replay <archive-directory> <receipt-sha256>",
+  "field-map-catalog <audits.json> [--synthesize-marker]",
+  "field-map-catalog-replay <archive-directory> <receipt-sha256>",
   "artifact-capture <capability> <path>",
   "artifact-replay <capture-directory>",
+  "native-call-graph <capture-directory> <root-address> <callers|callees> <depth> [max-sites]",
+  "native-integer-behavior <capture-directory> <function-address>",
+  "native-xrefs <capture-directory> [<from|to> <coordinate>]",
   "artifact-enroll <capability> <path>",
   "artifact-compare <capture-directory> <claims.json>",
   "artifact-compare-replay <comparison-directory>",
@@ -171,6 +187,44 @@ async function main() {
     printJson(result);
     if ("status" in result && (result.status === "blocked" || result.status === "no-candidate")) process.exitCode = 1;
     if ("status" in result && result.status === "invalid") process.exitCode = 2;
+  } else if (command === "measurement-calibrate" && args.length === 2) {
+    const { calibrateMeasurement } = await import("./measurement-calibration.ts");
+    printJson(await calibrateMeasurement(project,input));
+  } else if (command === "measurement-update" && args.length === 4) {
+    const { updateMeasurement } = await import("./measurement-calibration.ts");
+    printJson(await updateMeasurement(project,input,policyPath,extra));
+  } else if (command === "measurement-decide" && (args.length === 4 || (args.length === 7 && surplus === "--intake"))) {
+    const { decideMeasurement } = await import("./measurement-calibration.ts");
+    const intake = surplus === "--intake" ? {path:args[5],sha256:args[6]} : undefined;
+    printJson(await decideMeasurement(project,input,policyPath,extra,intake));
+  } else if (command === "measurement-replay" && args.length === 3) {
+    const { replayMeasurement } = await import("./measurement-calibration.ts");
+    printJson(await replayMeasurement(input,policyPath));
+  } else if (command === "measurement-review" && args.length === 4) {
+    const { reviewMeasurement } = await import("./measurement-review.ts");
+    printJson(await reviewMeasurement(project,input,policyPath,extra));
+  } else if (command === "measurement-review-replay" && args.length === 3) {
+    const { replayMeasurementReview } = await import("./measurement-review.ts");
+    printJson(await replayMeasurementReview(input,policyPath));
+  } else if (command === "measurement-update-from-review" && args.length === 5) {
+    const { learnFromMeasurementReview } = await import("./measurement-review.ts");
+    printJson(await learnFromMeasurementReview(project,input,policyPath,extra,surplus));
+  } else if (command === "field-map-catalog" &&
+      (args.length === 2 || (args.length === 3 && policyPath === "--synthesize-marker"))) {
+    const { buildFieldCatalog } = await import("./field-map-catalog.ts");
+    printJson(await buildFieldCatalog(project,input,policyPath === "--synthesize-marker"));
+  } else if (command === "field-map-catalog-replay" && args.length === 3) {
+    const { replayFieldCatalog } = await import("./field-map-catalog.ts");
+    printJson(await replayFieldCatalog(input,policyPath));
+  } else if (command === "field-map-plan" && args.length === 2) {
+    const { startFieldMap } = await import("./field-map-archive.ts");
+    printJson(await startFieldMap(project, input));
+  } else if ((command === "field-map-observe" || command === "field-map-audit") && args.length === 4) {
+    const { extendFieldMap } = await import("./field-map-archive.ts");
+    printJson(await extendFieldMap(project, input, policyPath, extra, command === "field-map-audit"));
+  } else if (command === "field-map-replay" && args.length === 3) {
+    const { replayFieldMap } = await import("./field-map-archive.ts");
+    printJson(await replayFieldMap(input, policyPath));
   } else if (command === "workflow-notices" && args.length === 4) {
     const { compileWorkflowNotices } = await import("./workflow-notices.ts");
     const result = await compileWorkflowNotices(project, input, policyPath, extra);
@@ -336,6 +390,17 @@ async function main() {
   } else if (command === "artifact-capabilities" && input === undefined) {
     const { artifactCapabilities } = await import("./artifact-capture.ts");
     printJson(await artifactCapabilities());
+  } else if (command === "native-call-graph" && (args.length === 5 || args.length === 6)) {
+    const { readNativeCallGraph } = await import("./native-evidence-query.ts");
+    if (!/^\d+$/.test(surplus)) throw new Error("Depth must be an integer from 0 through 32.");
+    if (args[5] !== undefined && !/^\d+$/.test(args[5])) throw new Error("Use a nonnegative integer site budget.");
+    printJson(await readNativeCallGraph(input, policyPath, extra, Number(surplus), args[5] === undefined ? undefined : Number(args[5])));
+  } else if (command === "native-integer-behavior" && args.length === 3) {
+    const { readIntegerBehavior } = await import("./native-evidence-query.ts");
+    printJson(await readIntegerBehavior(input, policyPath));
+  } else if (command === "native-xrefs" && (args.length === 2 || args.length === 4)) {
+    const { readNativeReferences } = await import("./native-references.ts");
+    printJson(await readNativeReferences(input, policyPath, extra));
   } else if (command === "artifact-capture" && input && policyPath && extra === undefined) {
     const { captureArtifact } = await import("./artifact-capture.ts");
     const { runDirectory, capture } = await captureArtifact(project, input, policyPath);

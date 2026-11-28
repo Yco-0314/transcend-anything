@@ -4,6 +4,7 @@ import { detectFirmware, observeFirmware } from "./artifact-firmware.ts";
 import { hasBytes, observed, partial, unrecognized } from "./artifact-format.ts";
 import { observeJavaClass } from "./artifact-java-class.ts";
 import { observeMachO } from "./artifact-macho.ts";
+import { observeNativeLanguages } from "./native-language.ts";
 import { isDosImage, observePe } from "./artifact-pe.ts";
 import { observeSourceMap } from "./artifact-source-map.ts";
 import { isSqliteCandidate, observeSqlite } from "./artifact-sqlite.ts";
@@ -20,6 +21,7 @@ const profiles = [
   { id: "inspect-linux-module", family: "native", input: "Local Linux module ELF, raw or compressed with gzip, XZ (requires xz), or Zstandard" },
   { id: "inspect-pe-imports", family: "native", input: "Local PE image" },
   { id: "inspect-macho", family: "native", input: "Local thin or universal Mach-O image" },
+  { id: "inspect-native-languages", family: "native", input: "Local thin little-endian 64-bit Mach-O with Swift reflection records, Objective-C metadata or method symbols" },
   { id: "inspect-binary-hardening", family: "native", input: "Local ELF or PE file" },
   { id: "inspect-wasm-artifact", family: "wasm", input: "Local Wasm core module" },
   { id: "inspect-wasm-interface", family: "wasm", input: "Local Wasm core module" },
@@ -49,6 +51,7 @@ export function inspectArtifact(capability: string, bytes: Buffer): Record<strin
     case "inspect-elf-unwind-ranges": return observeElf(bytes, capability);
     case "inspect-pe-imports": return observePe(bytes, capability);
     case "inspect-macho": return observeMachO(bytes);
+    case "inspect-native-languages": return observeNativeLanguages(bytes);
     case "inspect-binary-hardening": {
       if (isElf(bytes)) return observeElf(bytes, capability);
       if (isDosImage(bytes)) return observePe(bytes, capability);

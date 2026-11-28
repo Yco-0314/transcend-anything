@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+test("the installed command shape binds observations to the paid batch and replays audits without parents", async t => {
+  const root = await mkdtemp(join(tmpdir(),"ta-field-chain-"));
+  t.after(() => rm(root,{recursive:true,force:true}));
+  const cli = fileURLToPath(new URL("../src/cli.ts",import.meta.url));
+  const run = (...args: string[]) => JSON.parse(execFileSync(process.execPath,[cli,"--workspace",root,...args],{encoding:"utf8",stdio:"pipe"}));
+  const file = join(root,"packet.json"), targetSha256 = "0".repeat(64);
+  const send = (packet: unknown) => writeFile(file,JSON.stringify(packet));
+  await send({schemaVersion:1,targetSha256,inputs:["a","b","c"],outputs:["out"],budget:5,observations:[]});
+  const plan = run("field-map-plan",file);
+  assert.equal(plan.report.requiredQueries,3);
+  const rows = plan.report.queries.map((input: string) => ({input,output:input[1]}));
+  await send({schemaVersion:1,targetSha256,observations:rows.slice(1)});
+  assert.throws(() => run("field-map-observe",plan.runDirectory,plan.receiptSha256,file),/order|requested/i);
+  await send({schemaVersion:1,targetSha256,observations:rows});
+  const next = run("field-map-observe",plan.runDirectory,plan.receiptSha256,file);
+  assert.equal(next.report.status,"identified");
+  await rm(plan.runDirectory,{recursive:true});
+  const unused = ["111","101","100"].find(value => !rows.some((row: {input:string}) => row.input===value))!;
+  await send({schemaVersion:1,targetSha256,observations:[{input:unused,output:unused[1]}]});
+  const audit = run("field-map-audit",next.runDirectory,next.receiptSha256,file);
+  assert.equal(audit.report.status,"confirmed-on-checks");
+  await rm(next.runDirectory,{recursive:true});
+  const moved = join(root,"relocated"); await rename(audit.runDirectory,moved);
+  assert.deepEqual(run("field-map-replay",moved,audit.receiptSha256).report,audit.report);
+  await writeFile(join(moved,"history.json"),(await readFile(join(moved,"history.json"),"utf8")).replace(rows[0].input,"222"));
+  assert.throws(() => run("field-map-replay",moved,audit.receiptSha256));
+});

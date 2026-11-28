@@ -20,6 +20,10 @@ Transcend Anything（TA）的目标是让任何可观察、可验证的系统都
 
 几种规则都能解释眼前的结果，接下来测什么最值得？运行 `node examples/probe-demo.mjs`，看 TA 如何选择能区分复数规则的数字。你可以在查询之前复核整棵决策树，知道最坏要花多少次观测。若真实行为落在目录之外，TA 会用完整的独立观测追加一个候选，而不是猜出缺失答案；新目录仍需重新核验，并在未来任务上证明收益。 [选择观测、修复目录并核对预算](docs/cli-contract.md#plan-a-distinguishing-experiment)
 
+如果你能给一个系统输入一组开关，再读回输出，也可以让 TA 找出每个输出复制、翻转了哪一位，或是否始终为常量。一个函数的位序转换和一幅黑白图像的镜像处理可以用同一条命令检验。把一批新输入留到最后，能看到哪些推断成立，也能拿到推翻推断的第一个反例。 [从输入输出重建字段映射](docs/cli-contract.md#reconstruct-a-binary-field-mapping)
+
+有测量偏差时，一次越界读数值得动原件吗？运行 `node examples/measurement-demo.mjs`，看一个导出时间戳时丢掉了毫秒的系统。TA 用已复核的读数估计偏差范围，在新记录上给出修正量；遇到来源未知的记录则交给人复核。每次决定都能追溯到当时的校准数据。 [测量、复核与更新](docs/cli-contract.md#decide-whether-a-noisy-measurement-warrants-a-correction)
+
 一次改进值不值得采用，要在相同预算下比较结果质量、耗时和模型用量，并计入失败、重试和人工复核的成本。生产团队可以据此上线、追溯和回滚。开源贡献者可以复现实验、接入自己的任务，也可以用新的反例推翻已有结论。 [试点与评测方法](docs/pilot-protocol.md) · [架构约定](docs/adr/0001-public-interfaces.md)
 
 团队也可以在打开答案前定下采用条件，例如分流至少多答对一题、账单任务继续答对、冷启动最多多用两次复核。`ta method-compare --policy` 按登记的条件检查。若所有方法都在同一道题上失败，`--coverage` 会列出这道题，让下一轮能从增加证据或提出新方法开始。 [采用条件与共同失败](docs/cli-contract.md#evaluate-a-preregistered-adoption-policy)
@@ -146,7 +150,7 @@ ta rebuild-web-replay /path/to/web-build
 
 `ta rtl-state-trial fixtures/logic/sequence-detector.json` 从同步复位状态机合并等价状态，核对可达状态对，并导出基线与候选。两个模块和输入可通过 `ta rtl-state-replay` 独立复验。
 
-`ta reasoning-campaign fixtures/reasoning/campaign.json` 用布尔可满足性和有向加权最短路径检验选择策略。固定、重置和继承三组共用预算及独立判据。回执包含搜索和留出成本及具体反例，`ta reasoning-campaign-replay` 可重算整份回执。 [推理对照合同](docs/cli-contract.md#reasoning-campaigns)
+`ta reasoning-campaign fixtures/reasoning/campaign.json` 用布尔可满足性和有向加权最短路径检验选择策略。固定、重置和继承三组共用预算及独立判据。版本 3 还能把首轮学到的经验冻结，用相同输入检验后续更新是否值得。回执包含搜索和留出成本及具体反例，`ta reasoning-campaign-replay` 可重算整份回执。 [推理对照合同](docs/cli-contract.md#reasoning-campaigns)
 
 试验的第 2 版按输入结构比较候选，固定对照已包含 Horn 前向推导和等权图 BFS。协议通过 `adoptionHorizon` 声明预计使用量。继承组据此停止反复测试缺少成本收益证据的策略，回执同时保留预测和实际结果。
 

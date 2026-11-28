@@ -10,11 +10,11 @@ import { runPayoffArms, type PayoffHistory } from "./reasoning-payoff.ts";
 const problemTypes = { "cnf-sat": prepareSat, "weighted-path": preparePath };
 type Family = keyof typeof problemTypes;
 const families = ["cnf-sat", "weighted-path"] as const;
-const arms = ["fixed", "reset", "inherited"] as const;
-type Arm = typeof arms[number];
+type Arm = "fixed" | "reset" | "inherited";
+type Control = "fixed" | "reset" | "frozen";
 type Case = ReasoningCase & { family: Family };
 type Round = { id: string; development: Case[]; holdout: Case[] };
-type Packet = { schemaVersion: 1 | 2; policyAttempts: number; workBudget: number; rounds: Round[]; adoptionHorizon?: number };
+type Packet = { schemaVersion: 1 | 2 | 3; policyAttempts: number; workBudget: number; rounds: Round[]; adoptionHorizon?: number };
 type PolicyEvidence = { policy: string; attempts: number; qualified: number; wins: number };
 const packetLimit = 512 * 1024;
 const reportLimit = 8 * 1024 * 1024;
@@ -38,14 +38,14 @@ function isFamily(value: unknown): value is Family {
 function decodePacket(input: Buffer): Packet {
   const raw = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(input));
   const keys = ["schemaVersion", "policyAttempts", "workBudget", "rounds"];
-  if (raw?.schemaVersion === 2) keys.push("adoptionHorizon");
+  if (raw?.schemaVersion === 2 || raw?.schemaVersion === 3) keys.push("adoptionHorizon");
   const { schemaVersion, policyAttempts, workBudget, rounds, adoptionHorizon } = record(raw, keys, "campaign");
-  if ((schemaVersion !== 1 && schemaVersion !== 2) || !boundedInt(policyAttempts, 3) || !boundedInt(workBudget, 1_000_000)
-      || (schemaVersion === 2 && !boundedInt(adoptionHorizon, 10_000))
+  if ((schemaVersion !== 1 && schemaVersion !== 2 && schemaVersion !== 3) || !boundedInt(policyAttempts, 3) || !boundedInt(workBudget, 1_000_000)
+      || (schemaVersion !== 1 && !boundedInt(adoptionHorizon, 10_000))
       || !Array.isArray(rounds) || rounds.length < 3 || rounds.length > 8) {
     throw new Error("Invalid reasoning campaign version, budget, or round count.");
   }
-  const version = schemaVersion === 2 ? 2 : 1;
+  const solverVersion = schemaVersion === 1 ? 1 : 2;
   const caseIds = new Set<string>();
   const problemKeys = new Set<string>();
   const roundIds = new Set<string>();
@@ -57,7 +57,7 @@ function decodePacket(input: Buffer): Packet {
       if (typeof id !== "string" || !identifier.test(id) || caseIds.has(id) || !isFamily(family)) {
         throw new Error("Invalid or repeated reasoning case ID or family.");
       }
-      const problem = problemTypes[family](input, version);
+      const problem = problemTypes[family](input, solverVersion);
       const key = family + ":" + problem.key;
       if (problemKeys.has(key)) throw new Error("Reused reasoning problem: " + id + ".");
       problemKeys.add(key);
@@ -70,7 +70,7 @@ function decodePacket(input: Buffer): Packet {
     return cases;
   }
 
-  return { schemaVersion: version, policyAttempts, workBudget, adoptionHorizon: adoptionHorizon as number | undefined, rounds: rounds.map((row) => {
+  return { schemaVersion, policyAttempts, workBudget, adoptionHorizon: adoptionHorizon as number | undefined, rounds: rounds.map((row) => {
     const { id, development, holdout } = record(row, ["id", "development", "holdout"], "round");
     if (typeof id !== "string" || !identifier.test(id) || roundIds.has(id)) throw new Error("Invalid or repeated reasoning round ID.");
     roundIds.add(id);
@@ -119,23 +119,25 @@ function runFamily(round: Round, family: Family, policyAttempts: number, workBud
   return { family, holdoutCases: holdout.length, arms: { fixed: lane("fixed"), reset: lane("reset"), inherited: lane("inherited") } };
 }
 
+type Lane = { development: readonly { work: number }[]; holdout: ReturnType<typeof scoreReasoningCases> };
 type FamilyResult = {
   family: Family;
   holdoutCases: number;
-  arms: Record<Arm, { development: readonly { work: number }[]; holdout: ReturnType<typeof scoreReasoningCases> }>;
+  arms: Record<Arm, Lane> & { frozen?: Lane };
 };
 
 function runPayoffFamily(round: Round, family: Family,
   options: { policyAttempts: number; workBudget: number; adoptionHorizon: number }, history: PayoffHistory,
+  frozenHistory?: PayoffHistory,
 ) {
   const development = round.development.filter((entry) => entry.family === family);
   const holdout = round.holdout.filter((entry) => entry.family === family);
-  return { family, holdoutCases: holdout.length, arms: runPayoffArms(development, holdout, options, history) };
+  return { family, holdoutCases: holdout.length, arms: runPayoffArms(development, holdout, options, history, frozenHistory) };
 }
 
-function summarizeFamily(rows: FamilyResult[], family: Family) {
+function summarizeFamily(rows: FamilyResult[], family: Family, includeFrozen: boolean) {
   const expected = rows.reduce((total, row) => total + row.holdoutCases, 0);
-  function totals(arm: Arm) {
+  function totals(arm: Arm | "frozen") {
     let verified = 0;
     let developmentWork = 0;
     let holdoutWork = 0;
@@ -149,14 +151,13 @@ function summarizeFamily(rows: FamilyResult[], family: Family) {
     }
     return { verified, developmentWork, holdoutWork, totalWork: developmentWork + holdoutWork };
   }
-  const results = { fixed: totals("fixed"), reset: totals("reset"), inherited: totals("inherited") };
-  const equalCoverage = arms.every((arm) => results[arm].verified === expected);
+  const results = { fixed: totals("fixed"), reset: totals("reset"), inherited: totals("inherited"),
+    ...(includeFrozen ? { frozen: totals("frozen") } : {}) };
+  const equalCoverage = Object.values(results).every(({ verified }) => verified === expected);
   return { family, expected, equalCoverage, arms: results };
 }
 
-const controls = ["fixed", "reset"] as const;
-
-function compareHoldoutCases(rows: FamilyResult[], rounds: string[], control: typeof controls[number]) {
+function compareHoldoutCases(rows: FamilyResult[], rounds: string[], control: Control) {
   let missing: { round: string; id: string; inheritedStatus: string } | null = null;
   let largestIncrease: { round: string; id: string; controlWork: number; inheritedWork: number } | null = null;
   let largestReduction: typeof largestIncrease = null;
@@ -185,12 +186,19 @@ function analyzeCampaign(input: Buffer) {
     emptyEvidence(rounds[0].development.find((entry) => entry.family === family)!.problem.policies),
   ])) as Record<Family, PolicyEvidence[]>;
   const payoff = { "cnf-sat": new Map() as PayoffHistory, "weighted-path": new Map() as PayoffHistory };
-  const results = rounds.map((round) => ({ id: round.id, families:
-    families.map((family) => schemaVersion === 1 ? runFamily(round, family, policyAttempts, workBudget, history[family])
-      : runPayoffFamily(round, family, { workBudget, policyAttempts, adoptionHorizon: adoptionHorizon! }, payoff[family])) }));
+  const includeFrozen = schemaVersion === 3;
+  const controls: Control[] = includeFrozen ? ["fixed", "reset", "frozen"] : ["fixed", "reset"];
+  const frozen = includeFrozen ? structuredClone(payoff) : undefined;
+  const results = rounds.map((round, index) => ({ id: round.id, families: families.map((family) => {
+    if (schemaVersion === 1) return runFamily(round, family, policyAttempts, workBudget, history[family]);
+    // Round one trains this arm at full cost. Later rounds can read that history but only update their own copy.
+    const frozenHistory = frozen && (index === 0 ? frozen[family] : structuredClone(frozen[family]));
+    return runPayoffFamily(round, family, { workBudget, policyAttempts, adoptionHorizon: adoptionHorizon! },
+      payoff[family], frozenHistory);
+  }) }));
   const comparison = families.map((family) => {
     const rows = results.map((round) => round.families.find((row) => row.family === family)!);
-    const summary = summarizeFamily(rows, family);
+    const summary = summarizeFamily(rows, family, includeFrozen);
     return { ...summary, witnesses: controls.map((control) => ({
       ...compareHoldoutCases(rows, results.map(({ id }) => id), control),
       selectionCostErasedSavings: summary.equalCoverage && summary.arms.inherited.holdoutWork < summary.arms[control].holdoutWork
@@ -200,9 +208,9 @@ function analyzeCampaign(input: Buffer) {
   const improved = comparison.every(({ equalCoverage, arms }) => equalCoverage && controls.every((control) =>
     arms.inherited.totalWork <= arms[control].totalWork && arms.inherited.holdoutWork <= arms[control].holdoutWork))
     && controls.every((control) => comparison.some(({ arms }) => arms.inherited.totalWork < arms[control].totalWork));
-  return { schemaVersion, method: schemaVersion === 1 ? "paired-reasoning-policy@1" : "payoff-reasoning-policy@2",
+  return { schemaVersion, method: schemaVersion === 1 ? "paired-reasoning-policy@1" : `payoff-reasoning-policy@${schemaVersion}`,
     inputSha256: createHash("sha256").update(input).digest("hex"), policyAttempts, workBudget,
-    ...(schemaVersion === 2 ? { adoptionHorizon } : {}), rounds: results,
+    ...(schemaVersion !== 1 ? { adoptionHorizon } : {}), ...(includeFrozen ? { frozenAfterRound: rounds[0].id } : {}), rounds: results,
     summary: { outcome: improved ? "improved" as const : "not-demonstrated" as const, families: comparison } };
 }
 

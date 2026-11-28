@@ -89,8 +89,9 @@ function runLane(development: readonly ReasoningCase[], holdout: readonly Reason
 }
 
 export function runPayoffArms(development: readonly ReasoningCase[], holdout: readonly ReasoningCase[], options: Budget,
-  history: PayoffHistory,
+  history: PayoffHistory, frozenHistory?: PayoffHistory,
 ) {
   return { fixed: runLane(development, holdout, options, "fixed"), reset: runLane(development, holdout, options, "reset"),
-    inherited: runLane(development, holdout, options, "inherited", history) };
+    inherited: runLane(development, holdout, options, "inherited", history),
+    ...(frozenHistory ? { frozen: runLane(development, holdout, options, "inherited", frozenHistory) } : {}) };
 }

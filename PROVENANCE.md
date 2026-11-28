@@ -1,6 +1,6 @@
 # Transcend Anything source and package provenance
 
-The [TA license](LICENSE) applies to Transcend Anything project material. This record describes the origins of the first public 0.1.0 source and npm package, built from the internally validated 0.5.0 development snapshot.
+The [TA license](LICENSE) applies to Transcend Anything project material. The first public 0.1.0 source and package were built from the internally validated 0.5.0 development snapshot. This record also identifies the origins of additions under development on the public branch.
 
 ## Source and bundled materials
 
@@ -12,6 +12,8 @@ The [TA license](LICENSE) applies to Transcend Anything project material. This r
 | `fixtures/production-pilot/ta-authored/` and the adjoining manifests | Synthetic JavaScript and workflow scenarios prepared for TA. Manifests record workload roles, expected behavior, and source hashes where applicable. |
 | `fixtures/preflight/`, `benchmarks/` and `examples/` | TA's protocol, scoring, formatter and routing examples. The packaged plural-rule example uses the host Node.js runtime's `Intl.PluralRules` for observations. |
 | `src/probe-*.ts` | TA's finite-catalog experiment planners, independent check comparison and replayable case history. Study inputs and the tools used to confirm results are documented with each study. |
+| `src/native-*.ts` and `test/native-code-fixtures/` | TA's bounded instruction, reference and ABI readers. The four test ELF images are linked from TA's adjacent C source. The fixture instructions identify the compiler and linker. Linked-image instruction decoding uses a separately installed LLVM executable. |
+| `examples/pcm-*.mjs`, `examples/method-selector.mjs`, and `studies/pcm-stream-fit/calibration/fit*.json` | TA's audio conversion and method-selection implementations. The two small calibration records used in tests retain fitted parameters, counts and training digests from generated PCM inputs. |
 | `src/improvement-rollout*.ts` and the release rehearsal scripts | TA's rollout, recovery and release verification code. The rehearsal scripts use TA fixtures and dedicated temporary workspaces. |
 | `dist/` | Generated JavaScript build of the TA TypeScript source. |
 | User-supplied inputs and locally generated archives | Their contents and applicable rights depend on the source inputs, tools and artifacts that produced them. Keep their provenance with the corresponding records. |

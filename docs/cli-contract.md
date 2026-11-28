@@ -11,6 +11,60 @@ ta --version
 
 Help is human-readable and goes to standard output. `ta --version` returns the installed package version as one line. The same commands work from a source checkout with `node src/cli.ts` in place of `ta`. Help and version work before TA opens a workspace. For commands that use a specific workspace, pass `ta --workspace <directory> <command>`.
 
+## Decide whether a noisy measurement warrants a correction
+
+Run `node examples/measurement-demo.mjs` for a working example with no external data. It exports timestamps through Node's UTC string formatter, measures the lost milliseconds against a source clock, corrects a later JSON record and checks the delivered record. The last input has unknown provenance and receives a review decision.
+
+```sh
+ta measurement-calibrate training.json
+ta measurement-decide case.json CAL_DIR CAL_SHA
+ta measurement-decide case.json CAL_DIR CAL_SHA --intake intake.json TRUSTED_INTAKE_SHA
+ta measurement-review DECISION_DIR DECISION_SHA reference.json
+ta measurement-update-from-review CAL_DIR CAL_SHA REVIEW_DIR REVIEW_SHA
+ta measurement-replay CAL_DIR CAL_SHA
+ta measurement-replay DECISION_DIR DECISION_SHA
+ta measurement-review-replay REVIEW_DIR REVIEW_SHA
+```
+
+Training uses `schemaVersion: 1`, a `unit`, a nonnegative `margin` and an array of `observations`. Each row contains the signed integer `measured` and independently determined `reference`, plus `targetSha256`, `profileSha256` and `evidenceSha256`. Identify the acquisition chain with the profile digest. Bind its source, instrument, configuration and version as known at intake. An undocumented instrument change can invalidate its earlier measurements. The empirical lower and upper errors are the minimum and maximum of measured minus reference within each profile. The margin expands both ends. Future errors can exceed these bounds. Choose a margin and qualify it on separate sources before deploying it.
+
+A case supplies `schemaVersion: 1`, the same `unit`, a target and observation evidence digest, `profileSha256`, `measured` and a nonnegative `tolerance`. Use null for an unavailable profile or measurement. For example, if recorded errors span +10 to +15 ms, a reading of +30 ms with zero margin implies +15 to +20 ms under that calibration. With tolerance 20 ms TA returns `keep`. It returns `review` for an unknown profile, a missing reading, an interval that straddles a decision boundary, or an interval too wide for one correction. Otherwise `increase` or `decrease` carries a signed integer adjustment equal to the negative floor of the interval midpoint. The caller applies any approved change. No media or target file is modified by the CLI.
+
+Use `--intake` when a separate acquisition record identifies which instrument produced a reading. Supply the expected SHA-256 of the exact manifest bytes from a trusted source. The manifest has `schemaVersion: 1`, the case's `unit`, and up to 4,096 `observations` (2 MiB total). Each row supplies `targetSha256`, a unique `evidenceSha256`, the integer `measured` value, and the recorded `profileSha256`. A matching row can supply a missing profile. A conflicting claim, missing observation, or changed reading yields review and prevents using that decision to train a profile. An invalid digest, duplicate evidence identity or incompatible unit is an input error. The decision archive embeds the intake record for replay. Check the issuer's own evidence separately when its record may also be incorrect.
+
+Review takes `schemaVersion: 1`, `unit`, `targetSha256`, the independent `reference` and its `evidenceSha256`. To verify a delivery, include `outcome` with signed integer `residual`, boolean `unchanged` and `contentPreserved`, and a separate `evidenceSha256`. The decision, reference and delivery must identify distinct evidence. Bind these digests to the actual measurement and independent observation in your acquisition system. Review reports decision classification, predicted residual and observed delivery separately. A deferred decision is retained as such. With no measured outcome, delivery is `unobserved`.
+
+An eligible review emits `observation.json`. `measurement-update-from-review` verifies that complete review before passing its observation to calibration. The update records the receipt digest plus both original observation identities. Preserve the review archive to inspect its source evidence. For independently prepared batches, use `ta measurement-update CAL_DIR CAL_SHA additional-training.json` with the original unit and margin and at least one new row. Reusing a calibration target or evidence is rejected. Calibration, decisions and reviews replay from their own directories after earlier run directories are removed.
+
+The initial batch may be empty. Calibration allows 4,096 observations total across the initial packet and up to 64 updates, with 2 MiB per training packet and 8 MiB total. Case and reference packets are limited to 16 KiB. Input measurements, references, tolerances and margins have magnitude at most one billion units. Reported delivery residuals may reach five billion units.
+
+## Reconstruct a binary field mapping
+
+A word-processing function can move bit 31 to bit 7. An image workflow can move a pixel to a different position. When you can supply inputs to an opaque, deterministic system and observe its outputs, TA can identify which input each binary output copies or inverts, including repeated inputs and constant outputs. Each position has two states. An output that combines several inputs can contradict this model. Audit the inferred mapping on fresh inputs before using it.
+
+```sh
+ta field-map-plan task.json
+ta field-map-observe PLAN_DIR PLAN_SHA measurements.json
+ta field-map-audit IDENTIFIED_DIR IDENTIFIED_SHA fresh-checks.json
+ta field-map-replay AUDIT_DIR AUDIT_SHA
+```
+
+Supply `schemaVersion: 1`, `targetSha256`, ordered lists `inputs` and `outputs` of distinct field names, a nonnegative integer `budget`, and `observations`. Each observation is an object with compact strings `input` and `output` containing one `0` or `1` per declared position. Choose a target identity that binds the object and configuration being measured. Each submitted response, including a repeat, costs one acquisition query. TA returns the input strings in `queries`; run them against that same target. Submit an observation packet with the schema version, target digest and measurements in the requested order. A prefix of a requested batch is valid. External measurements and the target identity are supplied by the caller.
+
+The planner groups input fields that still explain the same observed values up to inversion. It assigns distinct binary codes within each viable group and can test all output fields in parallel. With no data, one all-zero observation establishes polarity. The plan's `requiredQueries` is the minimum worst-case number of additional whole-vector queries under this field model with freely selectable inputs. An output with `k` surviving rules requires at least ⌈log₂ k⌉ binary answers in the worst case. The batch distinguishes every surviving group within the maximum of these bounds. When budget is short, the plan returns an affordable prefix. A rule names its source and `inverted` flag; a null source represents zero before inversion.
+
+Audit requires a unique rule for every output and independent input vectors distinct from all acquisition rows and from each other in that audit. It reports matched and checked counts, plus the first differing input, predicted and measured outputs, and affected fields. An input label or digest cannot establish that a measurement came from an independent source. The receipt binds the supplied evidence; verification of the target environment belongs to the caller. Confirmed results apply to the checked inputs. A timed-out or inaccessible target remains unevaluated.
+
+Limits are 1–256 fields per side, up to 4,096 paid acquisition queries and 8,192 rows per audit. Inputs and checks are bounded to 8 MiB each. Write separate audit receipts for larger disjoint batches. Each archive embeds its task and prior responses, and replay recomputes the plan or audit from those files without executing the target.
+
+### Choose future measurements from audited maps
+
+`ta field-map-catalog audits.json` takes `{"schemaVersion":1,"audits":[{"directory":"previous/audit","receiptSha256":"…"}]}`. Directories resolve relative to the manifest. Supply 1–32 distinct confirmed audit receipts with the same ordered input and output field names, up to 32 MiB of archived source evidence in total. TA replays each audit, groups identical rules into one candidate, and rejects conflicting models for one target. The report links each model to its source receipts and their acquisition and audit counts.
+
+Give the resulting `catalog.json` to `ta probe-policy` and check the policy before use. Each probe ID is the actual binary input to measure. Its unit cost represents one target query. The catalog contains a separating set of inputs for the supported field rules and up to 128 additional deterministic inputs. `models.json` gives the rules corresponding to the candidate IDs. A new object can agree on a selected probe while behaving differently elsewhere. Check the chosen map on fresh measurements before adopting it. Copy the catalog archive to another directory and run `ta field-map-catalog-replay DIR RECEIPT_SHA` to rederive its models, predictions and lineage from its embedded parent evidence.
+
+Add `--synthesize-marker` to search explicitly for one measurement that distinguishes every audited map. The `singleProbe` report gives the binary input when found. If the original vectors provide no witness, TA solves the pairwise output differences over the input bits, with a limit of 2,000,000 equation checks. The result can be `found`, `impossible`, `search-limit`, or `unneeded` for one model. A found input is added to the catalog if needed. The checked policy and fresh validation still determine the usable measurements and their outcome on a new object.
+
 ## Plan a distinguishing experiment
 
 When several implementations or rules agree on the inputs you have tried, give TA their predictions on inputs you could try next. You run the chosen experiment against the actual system. Run `node examples/probe-demo.mjs` from the source or unpacked package for a complete plural-rule example using Node's `Intl.PluralRules`.
@@ -46,6 +100,102 @@ All inputs are UTF-8 JSON with `schemaVersion: 1`. Each command returns its arch
 Catalogs and histories are capped at 8 MiB each. Valid but inconclusive plans and refuted audits return exit 0 with the outcome in the report. Malformed inputs, stale answers, replay mismatches and rejected learning operations return exit 2.
 
 The method identifier in the receipt selects the replay algorithm. Earlier `probe-policy@1` and guaranteed `probe-plan@1` archives reproduce the original 12-behavior search and work counters. Continuing an existing plan, auditing it and recording its confirmation keep that session's revision. New guaranteed sessions use revision 2; checked sessions use revision 3 and retain their policy-check lineage. Producer-linked checks use `probe-policy-check@2`. Confirmed histories remain usable across these revisions.
+
+### Identify a PCM rounding rule and write a 16-bit delivery
+
+The packaged `examples/pcm-narrow.mjs` adapter models signed 24-bit or 32-bit integer samples narrowed to signed 16-bit. It offers floor, truncation toward zero, and four nearest-rounding rules. All six saturate at the output endpoints. From the package root, generate a catalog and ask TA to choose calibration samples.
+
+```sh
+node examples/pcm-narrow.mjs catalog 24 > pcm-catalog.json
+printf '%s\n' '{"schemaVersion":1,"caseId":"recorder","strategy":"guaranteed","budget":4}' > pcm-task.json
+node dist/cli.js probe-plan pcm-catalog.json pcm-task.json
+```
+
+Each requested probe is a `d` followed by the unsigned decimal input word. Feed that word to the converter you want to match, packing it little-endian at the selected width. Return the observed 16-bit word in the same unsigned decimal notation using `probe-observe`. Continue from each returned receipt. A unique candidate identifies a rule within this catalog. Check its output against the target on new samples, including ties, negative values and saturation, before using it for delivery.
+
+With `even` as an example of a verified rule, the command below writes a headerless signed little-endian file. Supply raw PCM samples in their existing channel order. The input must contain a whole number of samples and the output path must be new. For a WAV source, extract the PCM payload first.
+
+```sh
+node examples/pcm-narrow.mjs convert 24 even input.s24le output.s16le
+```
+
+When calibrating from isolated samples, test whether the same sample has a consistent output inside a longer stream. The following probe repeats a signed 24-bit value exactly at a quantization half step. Run the converter under test on that stream with the same settings as the intended delivery, and save its raw 16-bit little-endian output as `observed.s16le`.
+
+```sh
+node examples/pcm-narrow.mjs repeat 24 2176 17 > repeated.s24le
+node examples/pcm-narrow.mjs check-repeat 24 repeated.s24le observed.s16le
+```
+
+`context-dependent` (exit 1) reports two frame positions with identical input and different observed values. Any per-sample rule using only the input number must fail on at least one of them. `constant-on-probe` (exit 0) records agreement within this stream. Retain independent checks of other inputs and stream lengths. Both commands accept 24 or 32 input bits and 1–65,536 frames. Invalid or unequal geometry, a changing input value or another command error exits 2.
+
+### Calibrate a conversion that depends on packet boundaries
+
+Save several complete observations as JSON. For each packet, record the ordered signed integers the target received and the corresponding signed 16-bit outputs. For example, one observation of a three-frame input can be written as `{"schemaVersion":1,"streams":[{"samples":[128,384,-128],"observed":[0,2,0]}]}`. Keep the boundaries where the target processed the data. The fitter compares full-block and trailing-sample rules at different block sizes and input precisions.
+
+```sh
+node examples/pcm-stream.mjs fit 24 training.json > fit.json
+node examples/pcm-stream.mjs apply 24 fit.json input.s24le output.s16le 19
+```
+
+An `ambiguous` fit can return `nextProbe.samples`. Send that entire sequence to the target as one packet and append its measured answer as a new observation before refitting. An `inconsistent` fit means every model contradicted at least one training sample. Only `identified` reports support delivery. The optional final argument to `apply` gives the number of samples per target packet, including a shorter final packet. Omitting it models the whole input as one packet. The input is headerless signed little-endian 24- or 32-bit PCM and the new output is signed little-endian 16-bit PCM. Check the fit on independent files with the intended packet boundaries before using it for delivery.
+
+For a new target, start with an empty observations array (`{"schemaVersion":1,"streams":[]}`). To reuse earlier experience, supply an optional fourth argument after `fit`, for example `node examples/pcm-stream.mjs fit 24 training.json prior.json`. The prior is `{"schemaVersion":1,"width":24,"models":[{"blockSize":16,"precision":"exact","body":"up","tail":"even"}]}`. Put verified models in most-recent-first order. The fitter prioritizes a probe that would most reduce ambiguity if the first surviving prior were correct, then favors a smaller worst-case group and shorter probes. It keeps the full candidate family until the new converter's actual observations exclude models. The `selection` field records the prior file digest and the preferred compatible model, or a null model when none survives.
+
+### Challenge an identified PCM fit at full scale
+
+```sh
+node examples/pcm-challenge.mjs plan 24 fit.json > plan.json
+node examples/pcm-challenge.mjs check 24 fit.json observations.json
+```
+
+Send each of the eight planned sample arrays to the independent converter as one packet. Record its signed 16-bit outputs in `{"schemaVersion":1,"planSha256":"<digest from plan>","observations":[{"id":"max-1","observed":[32767]}]}`. The digest binds the input width, exact fit file and requested packets. The full plan contains 244 frames and supports 24- and 32-bit inputs.
+
+Read the returned `status` before delivering the file. An observed contradiction gives `refuted` with the first mismatching packet, frame and values, even if some packets are missing. Withhold that fit. Agreement on every observed frame with one or more packets missing gives `incomplete`. Complete agreement gives `agrees-on-challenge` for those eight packets. A valid verdict exits with status 0. Invalid input exits with status 2. The caller applies its delivery policy.
+
+To enforce that decision in an unattended job, use `deliver` with measurements from the intended converter and configuration. Keep the source of the measurements with your job record. The plan digest binds the fit and probe contents. The caller identifies the converter that supplied the answers.
+
+```sh
+node examples/pcm-challenge.mjs deliver 24 fit.json observations.json input.s24le new.s16le 19
+```
+
+Complete agreement writes a new file and returns `delivery: "written"` with exit 0. A contradiction or incomplete agreement returns `delivery: "withheld"` with exit 1 and leaves the destination untouched. Both reports include the full probe verdict. Malformed evidence, invalid arguments and conversion errors exit 2. The optional final number gives the target packet size in samples, as in `apply`. Withholding applies to every input using that fit and observation set. An accepted file can still contain behavior outside the measured probes. Each output path permits one successful writer.
+
+### Choose when to use calibration history
+
+The packaged `examples/method-selector.mjs` learns a rule from paired reviews of two methods, `inherit` and `reset`. Give each row a unique `id`, the Boolean context available before choosing a method, and both measured outcomes. For PCM, `width32` describes the input, `seenRoute` records a previous verified observation of the converter route, and `sameRoute` says whether the last verified job of this width used that route. Each method outcome contains `qualified`, `calls` and `frames`. A new job only supplies its context.
+
+```sh
+node examples/method-selector.mjs fit paired-reviews.json > selector.json
+node examples/method-selector.mjs select selector.json new-context.json
+```
+
+For example, a context file may contain `{"width32":true,"seenRoute":true,"sameRoute":false}`. A training file wraps rows in `{"schemaVersion":1,"rows":[...]}`. Candidate rules can split on two successive Boolean features. Fitting minimizes failures, then measured calls, then frames across the training rows. A selection records the action and the path through the rule. Use the selected action to start a separate calibration. Include the cost of collecting both reviews when deciding whether to update the selector.
+
+### Choose which reviews to use for the next fit
+
+Use `adapt` when you have a sequence of completed review batches and want TA to choose how much history to retain. A history has `schemaVersion: 1`, the ordered Boolean `features`, and a `batches` array. Each batch has a unique `id` and nonempty `rows`. Each row has the same fields as a paired training row plus `cohortSha256`, a lower-case SHA-256 fingerprint of the underlying task. Use one consistent fingerprint definition across the history. Row IDs and task fingerprints must be distinct throughout. One to 32 batches and up to 8,192 total rows are supported.
+
+```sh
+node examples/method-selector.mjs adapt history.json > adaptation.json
+node -e 'process.stdout.write(JSON.stringify(require("./adaptation.json").model))' > fitted-selector.json
+node examples/method-selector.mjs select fitted-selector.json next-context.json
+```
+
+Put batches in the order their paired reviews became available for learning. Verify the chronology and source identities upstream. Keep the next tasks and their answers out of the history. The first batch trains the seed. At each later batch three strategies predict using only preceding batches. `frozen` trains on the seed, `cumulative` on all available reviews, and `recent` on the last completed batch. Their losses accumulate across individual tasks, ordered by failures, calls and frames. Ties prefer frozen, then cumulative, then recent.
+
+Each validation entry records the strategy TA would have chosen **before** reading that batch's outcomes. `adaptiveTotals` scores those actual forward choices. `totals` scores each fixed training strategy across the same batches. `selected` gives the winning strategy for the *next* batch and `model` is its fitted selector. With only the seed, validation is empty and the next strategy is frozen. The input digest covers the supplied history bytes. A new independent batch measures whether adopting the selected model helps. Include the cost of obtaining reviews and fitting the strategies in the adoption decision.
+
+### Request reviews for categorical predictions
+
+`node examples/method-selector.mjs adapt-labels history.json` compares two forecasts of the same categorical outcome. Use the same ordered batches, features and identifiers as `adapt`. Each row supplies `truth` (a category or `null`) and the two observed action outputs. For example:
+
+```json
+{"id":"case-1","cohortSha256":"73c4393b493669b3a73f1b32e5c583ff3f07ae0246ad2ddec809e0647d283733","context":{"matched":true},"truth":null,"reset":{"prediction":"shipping","calls":1,"frames":0},"inherit":{"prediction":"support","calls":0,"frames":0}}
+```
+
+Use exact, nonblank category strings of at most 256 UTF-8 bytes. Establish which cases are eligible using the same cutoff for both methods. Close the batch only when the costs and predictions for both methods are known. An unreviewed difference returns exit 1 with `status: "needs-review"` and the missing IDs in `reviews.required`. Add their independent labels to the same rows and rerun. Malformed input exits 2.
+
+When all differences have labels, exit 0 returns a model for `select`. For a row where the forecasts agree, every possible truth gives both actions the same correctness. TA can rank their policies exactly while counting each action's own calls and frames. The report includes `failureBounds.min` and `failureBounds.max` for the selected training rows, each held-out batch and the combined validation scores. Unreviewed agreements can hide errors shared by both forecasts. Independently check agreements when absolute accuracy or protected outcomes are adoption criteria. Account separately for running both forecasters to discover agreement, acquiring labels and auditing the result.
 
 ### Generate a probe catalog for a quantized network
 
@@ -84,6 +234,26 @@ Previously prepared benchmarks with an unversioned protocol use their original `
 - `inspect-java-class` reads the local JVM class version, internal class and parent names, implemented interfaces, and declared field and method descriptors, flags and byte ranges. It reads attribute framing within fixed budgets. This observation exposes declared file structure. [Java Virtual Machine Specification, class file format](https://docs.oracle.com/en/java/javase/27/docs/specs/jvms/jvms-4.html)
 
 `ta artifact-replay <capture-directory>` verifies the sealed manifest and observation using the saved files. For a version 1 capture, run `artifact-capture` again on input matching the recorded artifact digest to regenerate the observation.
+
+### Answer questions about a native function
+
+Use a local linked, little-endian, 64-bit ELF or thin Mach-O image with x86-64 or arm64 instructions. The host supplies LLVM objdump (`xcrun llvm-objdump` on macOS or `llvm-objdump` on PATH). TA feeds it the captured bytes, checks returned instructions against their original file ranges and records the decoder version. Function starts come from ELF symbols, supported unwind records or Mach-O function-start metadata. Bytes without a supported boundary remain unattributed. The decoder has a 15-second timeout and an 8 MiB output limit per invocation. The inventory accepts up to 50,000 instructions and 8,192 regions. Check the report's status and limitations.
+
+```sh
+ta artifact-capture inspect-native-code ./library
+ta native-call-graph CAPTURE_DIR 0x1040 callers 3 100
+ta native-integer-behavior CAPTURE_DIR 0x1040
+ta native-xrefs CAPTURE_DIR to va:0x1040
+ta artifact-capture inspect-native-languages ./library
+ta native-xrefs LANGUAGE_CAPTURE_DIR from file:512
+```
+
+Substitute an entry address or file offset from the saved `evidence.json`. Graph, reference and behavior queries verify the archived evidence and return its ID. They can run after the original file is removed. To independently regenerate the capture, use the same artifact and record the decoder version.
+
+- **Calls.** `callers` and `callees` walk breadth-first to depth 0–32. The optional site budget is 0–50,000 (default 50,000). Each site retains its original direction and location, even when several sites call the same function. The report identifies a depth cut or the first site beyond budget. Indirect sites with unknown targets remain visible going forward. The reverse view reports how many unknown-target sites occur in the capture. Self-recursion and mutual recursion are recorded over resolved direct edges.
+- **Behavior.** The integer projection reconstructs the low 32-bit return value at a terminal ARM64 return for up to 128 contiguous instructions. It checks each instruction word against its textual decoding. Supported operations include selected move, add, subtract, bitwise operations, immediate 32-bit rotation, 32-bit byte reversal, unsigned comparisons and conditional selections over known register values. Successful output is a C function body using `<stdint.h>` and incoming unsigned 32-bit arguments named `w0` through `w7`. Missing register or flag definitions, control-flow branches, memory access and unsupported encodings return `partial` with a reason. The projection describes the observed register contract. An original source signature, general side effects and arbitrary function bodies require additional evidence.
+- **Cross-references.** Omit the direction and coordinate to list recorded relations. Use `from` or `to` with a virtual address (`va:0x1040`), a decimal file offset (`file:512`) or an ELF symbol-table identity (`symbol:2:3`). Code captures expose direct call operands, selected branches and PC-relative data or address computations. A page reference identifies a page; a `conditional` row with `via` assumes execution through the cited producer. A nonadjacent register-derived row also cites each accepted intervening instruction in `through`. TA tracks at most eight intervening instructions within a function and stops at unknown effects, clobbers, discontinuities, and recognized control-flow boundaries. Language captures relate metadata records to declaration strings, descriptors or implementation offsets. For a direct local Objective-C superclass, an `objc-superclass` row connects the child class descriptor to the parent descriptor and cites the superclass pointer field at `evidence.pointerByteOffset`. Use the child's descriptor with `from` or the parent's with `to`. Roots, unresolved external parents, cyclic relations and older captures without pointer evidence yield no superclass edge. An ELF symbols capture relates a relocation **record** to a symbol identity and retains its encoded offset, addend and type. An empty query says only that this capture has no matching recorded relation.
+- **Language structures.** The language profile requires thin little-endian 64-bit Mach-O. It reads linked Swift nominal types, stored property names and enum cases from supported reflection records. Objective-C method symbols attest owner, category and selector where retained. Supported linked runtime records can also recover classes, local superclasses, instance and class methods, type encodings and implementation locations after local symbols are stripped. Swift protocol declarations appear in `swiftProtocols`. Direct links between two identified local descriptors appear in `swiftConformances`. Use `native-xrefs` from the type's descriptor file offset or to the protocol's descriptor file offset. Each `swift-conformance` row cites the two pointer locations. A nonzero `conditionalRequirementCount` records the number of requirements whose truth is still unknown. For an indirect protocol reference, TA accepts a supported 64-bit chained rebase in a local `__DATA_CONST,__const` or `__DATA_CONST,__got` slot when it resolves to an inventoried protocol descriptor. The reference evidence includes the slot position. External binds, unrecognized pointer encodings and dynamic dispatch require additional evidence.
 
 ### Model headers
 
@@ -158,7 +328,13 @@ To use version 2, set `schemaVersion` to `2` and add `adoptionHorizon`, an integ
 
 The attempt cap in version 2 applies per structural cohort in a round. Each present development cohort starts with the structural fixed policy. The reset arm starts with an empty history. The inherited arm can probe untested challengers, then skips observed challengers whose development evidence cannot justify another probe at the declared horizon. If the fixed policy fails development, the bounded search can try challengers again to recover coverage.
 
-When the fixed policy and a challenger both verify, adopting the challenger requires projected savings to exceed the full development cost of that round's challenger attempts. The decision reports the work spent, observed development savings, break-even number of future solves and skipped policies. Holdout cases from cohorts absent in development use the fixed policy and contribute no selection evidence. Final qualification uses actual development and holdout work and the same outcome rule as version 1. `reasoning-campaign-replay` accepts both protocol versions.
+When the fixed policy and a challenger both verify, adopting the challenger requires projected savings to exceed the full development cost of that round's challenger attempts. The decision reports the work spent, observed development savings, break-even number of future solves and skipped policies. Holdout cases from cohorts absent in development use the fixed policy and contribute no selection evidence. Final qualification uses actual development and holdout work and the same outcome rule as version 1.
+
+### Does learning after the first round help?
+
+Use `schemaVersion: 3` with the version 2 fields to compare continuous updating with first-round training. Both `inherited` and `frozen` start without history, pay for the same first-round development trials and use the same selection algorithm. The report names the warmup round in `frozenAfterRound`. Later the frozen arm starts each round from that same snapshot. It can test a challenger on the current development cases, including a previously unseen cohort, but those results do not carry into its next round. Only the inherited arm updates its history across later rounds. Holdout answers never train either arm.
+
+Each family's totals charge all four arms for development and holdout from the first round. Exit 0 requires verified answers on every registered holdout for every arm. Within each family, inherited holdout work and total work must each be at most the corresponding work in every control. In addition, inherited total work must be strictly smaller in at least one family for **each** control, including frozen. A tie with frozen returns `not-demonstrated`. Exit 1 preserves that comparison for replay. Replaying a version 1 or 2 archive uses its original three-arm rule.
 
 ## Verify and measure an int8 linear operator
 

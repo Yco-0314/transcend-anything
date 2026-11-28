@@ -53,20 +53,30 @@ export async function verifyReviewQuery(directory, call) {
   });
   assert.equal(call(["improvement-query-propose", ...scoped, run.id]).id, trial.id);
   assert.equal(call(["improvement-status", object]).release.id, seed.id);
-  const rollout = call(["improvement-stage", object, trial.id, await save({ schemaVersion: 1, minRuns: 1, maxFailedRuns: 0,
-    maxElapsedP95Ms: 30000, maxAgeMs: 300000 })]);
+  // Each CLI invocation opens the same snapshot under a specified wall clock.
+  // This permits adjacent boundary checks even if a VM sleeps between processes.
+  const stageTime = Date.now();
+  const maxAgeMs = 300_000;
+  function at(age, args, expected = 0) {
+    const override = "Date.now = () => " + (stageTime + age);
+    return call(args, expected, ["--import", "data:text/javascript," + encodeURIComponent(override)]);
+  }
+  const rollout = at(0, ["improvement-stage", object, trial.id, await save({ schemaVersion: 1, minRuns: 1, maxFailedRuns: 0,
+    maxElapsedP95Ms: 30000, maxAgeMs })]);
   const pairedFeedback = await save({ source: "independent-reviewer", expected,
     baseline: { accepted: false, protectedPass: true }, candidate: { accepted: true, protectedPass: true } });
-  const repeated = call(["improvement-shadow", object, rollout.rolloutId, "supplier-repeated",
+  const repeated = at(1, ["improvement-shadow", object, rollout.rolloutId, "supplier-repeated",
     await save({ ...selected, unrelatedNote: "same reviewed input" })]).run;
-  call(["improvement-feedback", object, repeated.id, pairedFeedback]);
-  assert.match(call(["improvement-promote", object, trial.id], 2), /independent/i);
-  const pair = call(["improvement-shadow", object, rollout.rolloutId, "supplier-shadow", await save({ source: "independent", account: 8 })]).run;
-  call(["improvement-feedback", object, pair.id, pairedFeedback]);
-  const promoted = call(["improvement-promote", object, trial.id]).release;
+  at(1, ["improvement-feedback", object, repeated.id, pairedFeedback]);
+  assert.match(at(1, ["improvement-promote", object, trial.id], 2), /independent/i);
+  const shadow = ["improvement-shadow", object, rollout.rolloutId, "supplier-shadow", await save({ source: "independent", account: 8 })];
+  assert.match(at(maxAgeMs + 1, shadow, 2), /expired-rollout/);
+  const pair = at(maxAgeMs, shadow).run;
+  at(maxAgeMs, ["improvement-feedback", object, pair.id, pairedFeedback]);
+  const promoted = at(maxAgeMs, ["improvement-promote", object, trial.id]).release;
   assert.equal(promoted.parent, seed.id);
-  assert.equal(call(["improvement-rollback", object]).release.id, seed.id);
-  assert.equal(call(["improvement-restore", object, promoted.id]).release.id, promoted.id);
+  assert.equal(at(maxAgeMs, ["improvement-rollback", object]).release.id, seed.id);
+  assert.equal(at(maxAgeMs, ["improvement-restore", object, promoted.id]).release.id, promoted.id);
   return { querySha256: query.receiptSha256, budget: manifest.maxExecutions, work: query.report.selection.work,
     archiveName: basename(query.runDirectory), objectId: object, reviewedRunId: run.id, trialId: trial.id,
     activeReleaseId: promoted.id, parentReleaseId: seed.id,

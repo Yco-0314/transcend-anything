@@ -10,8 +10,8 @@ test("a review query leads to a qualified candidate and preserves the evidence c
   const workspace = await mkdtemp(join(tmpdir(), "ta-query-"));
   t.after(() => rm(workspace, {recursive:true,force:true}));
   execFileSync("git", ["init", "-q", workspace]);
-  await verifyReviewQuery(workspace, (args: string[], code = 0) => {
-    const run = spawnSync(process.execPath, ["src/cli.ts", "--workspace", workspace, ...args], { encoding: "utf8" });
+  await verifyReviewQuery(workspace, (args: string[], code = 0, nodeArgs: string[] = []) => {
+    const run = spawnSync(process.execPath, [...nodeArgs, "src/cli.ts", "--workspace", workspace, ...args], { encoding: "utf8" });
     assert.equal(run.status, code, run.stderr || run.stdout);
     return code === 2 ? run.stderr : JSON.parse(run.stdout);
   });

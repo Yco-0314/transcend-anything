@@ -22,6 +22,11 @@
     "examples/routing-demo.sh",
     "examples/learned-rule-demo.mjs",
     "examples/probe-demo.mjs",
+    "examples/pcm-narrow.mjs",
+    "examples/pcm-stream.mjs",
+    "examples/pcm-challenge.mjs",
+    "examples/method-selector.mjs",
+    "examples/measurement-demo.mjs",
     "policy.json",
     "CHANGELOG.md",
     "CONTRIBUTING.md",
@@ -35,6 +40,7 @@
     "docs/adr/0001-public-interfaces.md",
     "docs/releases/v0.1.0.md",
     "docs/computation-roadmap.md",
+    "docs/project-goal.zh-CN.md",
     "docs/u16-language.md"
   ],
   "engines": {

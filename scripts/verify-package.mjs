@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { moduleElf } from "../test/fixtures/linux-module.ts";
+import { elfWithFunctionReferences } from "../test/fixtures/elf-symbols.ts";
 
 import { verifyRelease } from "./verify-release.mjs";
 import { verifyStrategyRuntime } from "./verify-strategy-runtime.mjs";
@@ -46,8 +47,10 @@ try {
   assert.deepEqual(installedNames, ["transcend-anything"]);
 
   const ta = join(consumer, "node_modules", ".bin", "ta");
-  const runTa = (args, { env, input } = {}) => spawnSync(ta, args, { cwd: scratch, env, input, encoding: "utf8", timeout: 180_000,
-    maxBuffer: 8 * 1024 * 1024 });
+  const runTa = (args, { env, input, nodeArgs } = {}) => {
+    const options = { cwd: scratch, env, input, encoding: "utf8", timeout: 180_000, maxBuffer: 8 * 1024 * 1024 };
+    return nodeArgs ? spawnSync(process.execPath, [...nodeArgs, ta, ...args], options) : spawnSync(ta, args, options);
+  };
   const { version } = JSON.parse(await readFile(join(consumer, "node_modules", "transcend-anything", "package.json")));
   const versionResult = runTa(["--version"]);
   assert.equal(versionResult.status, 0, versionResult.stderr);
@@ -99,8 +102,8 @@ try {
       baseline: { accepted: false, protectedPass: true }, candidate: { accepted: true, protectedPass: true } })),
     writeFile(pilotInput, JSON.stringify({ topic: "order", priority: "normal" })),
   ]);
-  function rolloutCall(args, expected = 0) {
-    const result = pilotCall(...args);
+  function rolloutCall(args, expected = 0, nodeArgs) {
+    const result = runTa(["--workspace", pilotWorkspace, ...args], {nodeArgs});
     assert.equal(result.status, expected, result.stderr || result.error?.message || result.stdout);
     return expected === 2 ? result.stderr : JSON.parse(result.stdout);
   }
@@ -141,7 +144,141 @@ try {
   assert.equal(fitted.fitSha256, "aaee56f52a7809f9c340559f77a074f2c81829fa75d029cefc52f3fcc979c0ce");
   const contextRoute = await verifyContextRoute(join(routeFixtures, "context"), rolloutCall, scratch);
   const installedRoot = join(consumer, "node_modules", "transcend-anything");
+  const pcmAdapter = join(installedRoot, "examples", "pcm-narrow.mjs");
+  const pcmCatalog = join(scratch, "pcm-catalog.json");
+  await writeFile(pcmCatalog, execFileSync(process.execPath, [pcmAdapter, "catalog", "24"]));
+  const pcmPolicy = runTa(["probe-policy", pcmCatalog]);
+  assert.equal(pcmPolicy.status, 0, pcmPolicy.stderr);
+  assert.equal(JSON.parse(pcmPolicy.stdout).report.status, "proven");
+  const pcmInput = join(scratch, "pcm-input.raw");
+  const pcmOutput = join(scratch, "pcm-output.raw");
+  // +0.5, -1.5 and a value above the 16-bit positive limit.
+  await writeFile(pcmInput, Buffer.from("800000" + "80feff" + "ffff7f", "hex"));
+  execFileSync(process.execPath, [pcmAdapter, "convert", "24", "even", pcmInput, pcmOutput]);
+  assert.deepEqual(await readFile(pcmOutput), Buffer.from("0000feffff7f", "hex"));
+  const repeatedPcm = join(scratch, "repeated.raw");
+  await writeFile(repeatedPcm, execFileSync(process.execPath, [pcmAdapter, "repeat", "24", "2176", "3"]));
+  const observedPcm = join(scratch, "observed.raw");
+  await writeFile(observedPcm, Buffer.from("090009000800", "hex"));
+  const contextCheck = spawnSync(process.execPath, [pcmAdapter, "check-repeat", "24", repeatedPcm, observedPcm],
+    { encoding: "utf8" });
+  assert.equal(contextCheck.status, 1, contextCheck.stderr);
+  assert.deepEqual(JSON.parse(contextCheck.stdout).firstDifferentOutput, { frame: 2, value: 8 });
+  const streamAdapter = join(installedRoot, "examples", "pcm-stream.mjs");
+  const trainingPath = join(scratch, "pcm-stream-training.json");
+  const fitPath = join(scratch, "pcm-stream-fit.json");
+  const streamOutput = join(scratch, "pcm-stream-output.raw");
+  // Rotate the final sample across files to cover both tie directions in packet tails.
+  const samples = [128, 384, -128, -384, 255, -255];
+  const observed = [0, 2, 0, -2, 1, -1];
+  const streams = samples.map((_, offset) => {
+    const indices = Array.from({ length: 129 }, (_, i) => (i + offset) % samples.length);
+    return { samples: indices.map(i => samples[i]), observed: indices.map(i => observed[i]) };
+  });
+  await writeFile(trainingPath, JSON.stringify({ schemaVersion: 1, streams }));
+  const fitBytes = execFileSync(process.execPath, [streamAdapter, "fit", "24", trainingPath]);
+  assert.equal(JSON.parse(fitBytes).status, "identified");
+  await writeFile(fitPath, fitBytes);
+  const challenge = join(installedRoot, "examples", "pcm-challenge.mjs");
+  const challengePlan = JSON.parse(execFileSync(process.execPath, [challenge, "plan", "24", fitPath]));
+  assert.equal(challengePlan.probes.length, 8);
+  assert.equal(challengePlan.probes.reduce((sum, probe) => sum + probe.samples.length, 0), 244);
+  const challengeReceipt = join(scratch, "pcm-challenge-observations.json");
+  const challengeAnswers = { schemaVersion: 1, planSha256: challengePlan.planSha256, observations: [] };
+  await writeFile(challengeReceipt, JSON.stringify(challengeAnswers));
+  const checkChallenge = () => JSON.parse(execFileSync(process.execPath, [challenge, "check", "24", fitPath, challengeReceipt]));
+  assert.equal(checkChallenge().status, "incomplete");
+  challengeAnswers.observations.push({ id: "max-1", observed: [-32768] });
+  await writeFile(challengeReceipt, JSON.stringify(challengeAnswers));
+  const contradicted = checkChallenge();
+  assert.equal(contradicted.status, "refuted");
+  assert.deepEqual(contradicted.firstMismatch, { id: "max-1", frame: 0, input: 8388607, predicted: 32767, observed: -32768 });
+  const checkedOutput = join(scratch, "pcm-checked.s16le");
+  const deliverChecked = () => spawnSync(process.execPath,
+    [challenge, "deliver", "24", fitPath, challengeReceipt, pcmInput, checkedOutput, "2"], { encoding: "utf8" });
+  const withheld = deliverChecked();
+  assert.equal(withheld.status, 1, withheld.stderr);
+  assert.equal(JSON.parse(withheld.stdout).delivery, "withheld");
+  await assert.rejects(readFile(checkedOutput), { code: "ENOENT" });
+  // Known test converter: signed 24-bit to nearest-even signed 16-bit with saturation.
+  const observed24 = x => {
+    const value = x / 256;
+    const lower = Math.floor(value);
+    const rounded = value - lower === 0.5 && lower % 2 === 0 ? lower : Math.round(value);
+    return Math.max(-32768, Math.min(32767, rounded));
+  };
+  challengeAnswers.observations = challengePlan.probes.map(({ id, samples }) => ({ id, observed: samples.map(observed24) }));
+  await writeFile(challengeReceipt, JSON.stringify(challengeAnswers));
+  const written = deliverChecked();
+  assert.equal(written.status, 0, written.stderr);
+  assert.equal(JSON.parse(written.stdout).delivery, "written");
+  assert.deepEqual(await readFile(checkedOutput), Buffer.from("0000feffff7f", "hex"));
+  const priorPath = join(scratch, "pcm-stream-prior.json");
+  await writeFile(priorPath, JSON.stringify({ schemaVersion: 1, width: 24, models: [JSON.parse(fitBytes).model] }));
+  const newTraining = join(scratch, "pcm-new-target.json");
+  await writeFile(newTraining, JSON.stringify({ schemaVersion: 1, streams: [] }));
+  const fresh = JSON.parse(execFileSync(process.execPath, [streamAdapter, "fit", "24", newTraining, priorPath]));
+  assert.equal(fresh.status, "ambiguous");
+  assert.equal(fresh.matchingCount, fresh.candidateCount);
+  assert.deepEqual(fresh.selection.preferredModel, JSON.parse(fitBytes).model);
+  const selector = join(installedRoot, "examples", "method-selector.mjs");
+  const paired = join(scratch, "paired-reviews.json");
+  const selectorFile = join(scratch, "selector.json");
+  const contextFile = join(scratch, "new-context.json");
+  const observations = [false, true].map(sameRoute => ({
+    id: String(sameRoute), context: { width32: true, seenRoute: true, sameRoute },
+    reset: { qualified: true, calls: 2, frames: 64 },
+    inherit: { qualified: true, calls: sameRoute ? 1 : 3, frames: 64 },
+  }));
+  await writeFile(paired, JSON.stringify({ schemaVersion: 1, rows: observations }));
+  await writeFile(selectorFile, execFileSync(process.execPath, [selector, "fit", paired]));
+  for (const row of observations) {
+    await writeFile(contextFile, JSON.stringify(row.context));
+    const choice = JSON.parse(execFileSync(process.execPath, [selector, "select", selectorFile, contextFile]));
+    assert.equal(choice.action, row.context.sameRoute ? "inherit" : "reset");
+  }
+  const historyFile = join(scratch, "review-batches.json");
+  const batches = [[0, 50], [3, 0], [4, 0]].map(([reset, inherit], index) => {
+    const id = "file-" + index;
+    return { id: "batch-" + index, rows: [{
+      id, cohortSha256: createHash("sha256").update(id).digest("hex"), context: { matched: true },
+      reset: { qualified: true, calls: reset, frames: 0 }, inherit: { qualified: true, calls: inherit, frames: 0 },
+    }] };
+  });
+  await writeFile(historyFile, JSON.stringify({ schemaVersion: 1, features: ["matched"], batches }));
+  const adapted = JSON.parse(execFileSync(process.execPath, [selector, "adapt", historyFile]));
+  assert.equal(adapted.selected, "recent");
+  assert.deepEqual(adapted.validation.map(fold => fold.selectedBeforeReview), ["frozen", "frozen"]);
+  assert.equal(adapted.adaptiveTotals.calls, 7);
+  assert.equal(adapted.totals.recent.calls, 3);
+  await writeFile(selectorFile, JSON.stringify(adapted.model));
+  await writeFile(contextFile, JSON.stringify({ matched: true }));
+  assert.equal(JSON.parse(execFileSync(process.execPath, [selector, "select", selectorFile, contextFile])).action, "inherit");
+  const categorical = batches.map(batch => ({ ...batch, rows: batch.rows.map(row => ({
+    ...row, truth: null, reset: { prediction: "same", calls: row.reset.calls, frames: 0 },
+    inherit: { prediction: "same", calls: row.inherit.calls, frames: 0 },
+  })) }));
+  const labeledFile = join(scratch, "categorical-reviews.json");
+  await writeFile(labeledFile, JSON.stringify({ schemaVersion: 1, features: ["matched"], batches: categorical }));
+  const sparse = JSON.parse(execFileSync(process.execPath, [selector, "adapt-labels", labeledFile]));
+  assert.equal(sparse.selected, adapted.selected);
+  assert.deepEqual(sparse.adaptiveTotals, { failureBounds: { min: 0, max: 2 }, calls: 7, frames: 0 });
+  await writeFile(selectorFile, JSON.stringify(sparse.model));
+  assert.equal(JSON.parse(execFileSync(process.execPath, [selector, "select", selectorFile, contextFile])).action, "inherit");
+  categorical[2].rows[0].inherit.prediction = "other";
+  await writeFile(labeledFile, JSON.stringify({ schemaVersion: 1, features: ["matched"], batches: categorical }));
+  const pendingLabels = spawnSync(process.execPath, [selector, "adapt-labels", labeledFile], { encoding: "utf8" });
+  assert.equal(pendingLabels.status, 1);
+  assert.deepEqual(JSON.parse(pendingLabels.stdout).reviews.required, ["file-2"]);
+  assert.ok(fresh.nextProbe.samples.length > 0);
+  execFileSync(process.execPath, [streamAdapter, "apply", "24", fitPath, pcmInput, streamOutput, "2"]);
+  assert.deepEqual(await readFile(streamOutput), Buffer.from("0000feffff7f", "hex"));
   const { runProbeDemo } = await import(pathToFileURL(join(installedRoot, "examples", "probe-demo.mjs")).href);
+  const { runMeasurementDemo } = await import(pathToFileURL(join(installedRoot, "examples", "measurement-demo.mjs")).href);
+  const measurement = await runMeasurementDemo(join(installedRoot,"dist","cli.js"),await mkdtemp(join(scratch,"measurement-demo-")));
+  assert.deepEqual([measurement.interval,measurement.adjustment,measurement.actualResidual,measurement.delivery,measurement.unknown],
+    [[2000,2999],-2499,-249,"passed","review"]);
+  assert.deepEqual([measurement.bound,measurement.conflict],["decrease","review"]);
   const probeDemo = await runProbeDemo(join(installedRoot, "dist", "cli.js"), await mkdtemp(join(scratch, "probe-demo-")));
   assert.equal(probeDemo.confirmedLocale, "fr");
   assert.equal(probeDemo.guaranteedBudget, 2);
@@ -462,6 +599,21 @@ try {
   const payoffReplay = runTa(["reasoning-campaign-replay", payoff.runDirectory]);
   assert.equal(payoffReplay.status, 1, payoffReplay.stderr);
   assert.deepEqual(JSON.parse(payoffReplay.stdout), payoff);
+  const frozenPacket = join(scratch, "reasoning-frozen.json");
+  await writeFile(frozenPacket, JSON.stringify({ ...reasoningExample, schemaVersion: 3, adoptionHorizon: 16 }));
+  const frozenTrial = runTa(["reasoning-campaign", frozenPacket]);
+  assert.equal(frozenTrial.status, 1, frozenTrial.stderr);
+  const frozen = JSON.parse(frozenTrial.stdout);
+  assert.equal(frozen.report.frozenAfterRound, reasoningExample.rounds[0].id);
+  for (const family of frozen.report.summary.families) {
+    assert.ok(family.equalCoverage);
+    assert.ok(family.witnesses.some(({ control }) => control === "frozen"));
+    assert.equal(family.arms.frozen.verified, family.expected);
+  }
+  await rm(frozenPacket);
+  const frozenReplay = runTa(["reasoning-campaign-replay", frozen.runDirectory]);
+  assert.equal(frozenReplay.status, 1, frozenReplay.stderr);
+  assert.deepEqual(JSON.parse(frozenReplay.stdout), frozen);
   const sourceMap = join(scratch, "module.js.map");
   await writeFile(sourceMap, JSON.stringify({ version: 3, sources: ["module.ts"], names: [],
     mappings: "AAAA;AACA", sourcesContent: ["const notReturned = true;"] }));
@@ -485,6 +637,47 @@ try {
   assert.equal(schemaEvidence.observation.status, "observed");
   assert.deepEqual(schemaEvidence.observation.schemaObjects.map(({ type, name }) => [type, name]),
     [["table", "pages"], ["index", "page_by_slug"]]);
+  const linkFixture = elfWithFunctionReferences();
+  const nativeInput = join(scratch, "relocations.o");
+  await writeFile(nativeInput, linkFixture.bytes);
+  const nativeCapture = runTa(["artifact-capture", "inspect-elf-symbols", nativeInput]);
+  assert.equal(nativeCapture.status, 0, nativeCapture.stderr);
+  const savedNative = JSON.parse(nativeCapture.stdout);
+  await rm(nativeInput);
+  const xrefs = runTa(["native-xrefs", savedNative.runDirectory, "to", "symbol:2:2"]);
+  assert.equal(xrefs.status, 0, xrefs.stderr);
+  const named = JSON.parse(xrefs.stdout);
+  assert.equal(named.evidenceId, savedNative.capture.evidenceId);
+  assert.deepEqual(named.references.map(r => [r.from, r.kind, r.evidence.name, r.evidence.addend]),
+    [["file:" + linkFixture.relocationOffset, "elf-relocation", "helper", "-4"]]);
+  const fieldTask = join(scratch, "field-task.json");
+  const fieldTarget = createHash("sha256").update("installed-field-fixture").digest("hex");
+  await writeFile(fieldTask, JSON.stringify({ schemaVersion: 1, targetSha256: fieldTarget, inputs: ["left","right"], outputs:["active"],
+    budget: 3, observations: [{input:"00",output:"1"}, {input:"10",output:"0"}, {input:"01",output:"1"}] }));
+  const planned = runTa(["field-map-plan", fieldTask]);
+  assert.equal(planned.status, 0, planned.stderr);
+  const fieldPlan = JSON.parse(planned.stdout);
+  assert.deepEqual(fieldPlan.report.outputs[0].rule, {input:"left",inverted:true});
+  const fieldChecks = join(scratch,"field-checks.json");
+  await writeFile(fieldChecks, JSON.stringify({schemaVersion:1,targetSha256:fieldTarget,observations:[{input:"11",output:"0"}]}));
+  const checkedFields = runTa(["field-map-audit", fieldPlan.runDirectory, fieldPlan.receiptSha256, fieldChecks]);
+  assert.equal(checkedFields.status, 0, checkedFields.stderr);
+  const fieldAudit = JSON.parse(checkedFields.stdout);
+  assert.equal(fieldAudit.report.status, "confirmed-on-checks");
+  const fieldReplay = runTa(["field-map-replay", fieldAudit.runDirectory, fieldAudit.receiptSha256]);
+  assert.equal(fieldReplay.status, 0, fieldReplay.stderr);
+  assert.deepEqual(JSON.parse(fieldReplay.stdout).report, fieldAudit.report);
+  const fieldManifest = join(scratch,"field-audits.json");
+  await writeFile(fieldManifest,JSON.stringify({schemaVersion:1,audits:[
+    {directory:fieldAudit.runDirectory,receiptSha256:fieldAudit.receiptSha256}]}));
+  const derived = runTa(["field-map-catalog",fieldManifest]);
+  assert.equal(derived.status,0,derived.stderr);
+  const derivedCatalog = JSON.parse(derived.stdout);
+  assert.equal(derivedCatalog.report.modelCount,1);
+  await rm(fieldAudit.runDirectory,{recursive:true});
+  const derivedReplay = runTa(["field-map-catalog-replay",derivedCatalog.runDirectory,derivedCatalog.receiptSha256]);
+  assert.equal(derivedReplay.status,0,derivedReplay.stderr);
+  assert.deepEqual(JSON.parse(derivedReplay.stdout).report,derivedCatalog.report);
   const bytes = await readFile(packagePath);
   console.log(JSON.stringify({ platform: process.platform, arch: process.arch, node: process.version,
     artifactSha256: createHash("sha256").update(bytes).digest("hex"), installProfile: "offline, no runtime npm dependencies",
@@ -495,7 +688,7 @@ try {
       "installed int8 linear kernel selection and replay", "installed weight-specific C11 synthesis and portable verification driver",
       "installed mixed-rounding network calibration, C11 generation and replay", "installed review archive backup, restore and correction",
       "installed offline native measurement audit", "installed bounds for partially reviewed route predictions",
-      "installed reasoning campaign and replay", "installed reasoning payoff and replay", "installed source map observation",
+      "installed reasoning campaign and replay", "installed reasoning payoff and replay", "installed frozen-history control and replay", "installed source map observation",
       "installed SQLite metadata", "installed compressed Linux module declarations and replay", "installed continuing and frozen search on fresh routing cases",
       "installed retrospective catalog bounds", "installed dated JSONL notice compilation and replay", "installed review selection and trial handoff",
       "installed required-field proposals from reviewed records", "installed paired method comparison with bound observations",
@@ -503,7 +696,21 @@ try {
       "installed threshold learning, blind selection and verified feedback",
       "installed plural-rule identification, independent policy cost check, audit and learning replay",
       "installed integer network probe export and guaranteed plan",
-      "installed checked sessions, refuted catalog repair and five fresh Intl formatter checks", "no runtime npm dependencies"], release,
+      "installed checked sessions, refuted catalog repair and five fresh Intl formatter checks",
+      "installed PCM catalog planning and signed PCM delivery",
+      "installed repeated PCM probe and first differing frame",
+      "installed contextual PCM calibration and packet-aware file delivery",
+      "installed PCM full-scale challenge and first contradiction",
+      "installed checked PCM delivery writes only after complete agreement",
+      "installed prior-guided PCM probe on an unobserved target",
+      "installed method selector fitted from paired outcomes",
+      "installed chronological history selection and next-task prediction",
+      "installed categorical review requests, bounded losses and next-task prediction",
+      "installed directional native reference lookup after removing the input", "installed field mapping inference, audit and replay",
+      "installed catalog derived from audited maps and replay after removing the parent",
+      "installed measured timestamp correction, verified update, masked source and relocated review",
+      "installed intake-bound decision, conflicting source and replay without manifest",
+      "no runtime npm dependencies"], release,
     strategyFixture: { rounds: strategy.rounds.length, positiveLineage: strategy.positiveLineage, mode: strategy.mode },
     strategyRuntime,
     improvement,

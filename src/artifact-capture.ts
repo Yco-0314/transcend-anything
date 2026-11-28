@@ -9,6 +9,7 @@ const artifactProvider = "ta-artifacts@1";
 const javascriptProvider = "ta-javascript@1";
 const javascript = "analyze-javascript-application";
 const enrolled = "inspect-native-sections";
+const nativeCode = "inspect-native-code";
 const maxArtifactBytes = 48 * 1024 * 1024;
 export const nativeSectionsEvidenceLimit = 16 * 1024 * 1024;
 const maxEvidenceBytes = 64 * 1024 * 1024;
@@ -37,7 +38,9 @@ export async function artifactCapabilities() {
   const { artifactProfiles } = await import("./artifact-observer.ts");
   return { provider: artifactProvider, evidenceLimitBytes: maxEvidenceBytes,
     capabilities: [{ id: javascript, family: "javascript", input: "A regular extracted JavaScript source directory",
-      requirements: [] }, ...artifactProfiles(), { id: modelCapability, family: "model",
+      requirements: [] }, ...artifactProfiles(), { id: nativeCode, family: "native",
+      input: "Linked thin 64-bit x86-64 or arm64 ELF or Mach-O",
+      requirements: ["LLVM objdump"] }, { id: modelCapability, family: "model",
       input: "Local GGUF v2/v3 or safetensors file with a bounded header", requirements: [] }] };
 }
 
@@ -98,7 +101,7 @@ async function observedArtifact(workspace: string, capability: string, target: s
     return { schemaVersion: 2 as const, provider: artifactProvider, ...await captureModelObservation(path, signal) };
   }
   const { artifactProfiles, inspectArtifact } = await import("./artifact-observer.ts");
-  if (!artifactProfiles().some((item) => item.id === capability)) throw new Error("Unsupported artifact capability.");
+  if (capability !== nativeCode && !artifactProfiles().some((item) => item.id === capability)) throw new Error("Unsupported artifact capability.");
   const data = await readBounded(path, maxArtifactBytes);
   const artifact = fileIdentity(path, data);
   if (capability === enrolled) {
@@ -112,9 +115,16 @@ async function observedArtifact(workspace: string, capability: string, target: s
     }
     if (!authorized) throw new Error("Artifact enrollment is required for the selected bytes.");
   }
-  const observation = capability === "inspect-linux-module"
-    ? await (await import("./linux-module-image.ts")).inspectModuleImage(data, maxArtifactBytes, artifact.sha256, signal)
-    : inspectArtifact(capability, data);
+  let observation;
+  if (capability === nativeCode) {
+    const { analyzeNativeCode } = await import("./native-code.ts");
+    observation = await analyzeNativeCode(data, signal);
+  } else if (capability === "inspect-linux-module") {
+    const { inspectModuleImage } = await import("./linux-module-image.ts");
+    observation = await inspectModuleImage(data, maxArtifactBytes, artifact.sha256, signal);
+  } else {
+    observation = inspectArtifact(capability, data);
+  }
   const record = { schemaVersion: 1, capability, artifactSha256: artifact.sha256, observation };
   const evidenceId = "ev_" + sha256(json(record));
   return { artifact, schemaVersion: 1 as const, provider: artifactProvider, evidenceId, raw: json({ ...record, evidenceId }) };

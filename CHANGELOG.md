@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Select how much reviewed history to use on the next task. Compare seed-only, cumulative and recent training on chronological batches. For exact categorical outputs, request missing labels for disagreements and report bounds on failures shared by the two choices.
+- Fit PCM conversion behavior on reviewed samples and check the original converter's output before writing a file. Report missing evidence or contradictory output to the caller.
+- Infer and verify bounded field mappings and measurement corrections. Replay the evidence for those decisions after moving the archive.
+- Inspect linked native code, call sites and recorded references. Trace supported local declarations in Swift and Objective-C and retain unknowns when a target cannot be resolved.
+- Compare continued policy updates with a method frozen after its initial round in a version 3 reasoning campaign.
+
 ## 0.1.0 — First public preview
 
 - Compare changes to trusted code and operational rules on the same inputs, then replay the outputs and the approval evidence.
