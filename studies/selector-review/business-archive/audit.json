@@ -1,0 +1,39 @@
+{
+  "allNewIDsAndTitleBagsDisjointFromPreviousPanel": true,
+  "answersMatchedInsideFailureBounds": true,
+  "days": {
+    "2026-01-13": {
+      "chosen": "recent",
+      "folds": 8,
+      "heldOutCases": 63,
+      "totalHiddenErrors": 0,
+      "totalUnknown": 0
+    },
+    "2026-02-10": {
+      "chosen": "recent",
+      "folds": 9,
+      "heldOutCases": 50,
+      "totalHiddenErrors": 4,
+      "totalUnknown": 20
+    },
+    "2026-03-10": {
+      "chosen": "recent",
+      "folds": 10,
+      "heldOutCases": 77,
+      "totalHiddenErrors": 5,
+      "totalUnknown": 29
+    },
+    "2026-04-21": {
+      "chosen": "cumulative",
+      "folds": 11,
+      "heldOutCases": 63,
+      "totalHiddenErrors": 9,
+      "totalUnknown": 57
+    }
+  },
+  "exhaustiveTruthTablesPerFit": 62,
+  "futureLabelRequestsRejected": 4,
+  "heldOutDispatchesChecked": 1771,
+  "heldOutExpertPairsChecked": 253,
+  "schemaVersion": 1
+}

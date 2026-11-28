@@ -1,0 +1,108 @@
+{
+  "candidateTreesPerFit": 74,
+  "cases": {
+    "accumulate": {
+      "boundsOnAdaptiveFailures": {
+        "max": 15,
+        "min": 11
+      },
+      "completions": 32,
+      "scoreSlotsPerCompletion": 17,
+      "selected": "cumulative",
+      "selectedBeforeReview": [
+        "frozen",
+        "frozen",
+        "frozen",
+        "cumulative"
+      ],
+      "tree": {
+        "feature": "split",
+        "no": {
+          "feature": "alternate",
+          "no": {
+            "action": "inherit"
+          },
+          "yes": {
+            "action": "reset"
+          }
+        },
+        "yes": {
+          "action": "inherit"
+        }
+      }
+    },
+    "seed": {
+      "boundsOnAdaptiveFailures": {
+        "max": 14,
+        "min": 10
+      },
+      "completions": 32,
+      "scoreSlotsPerCompletion": 17,
+      "selected": "frozen",
+      "selectedBeforeReview": [
+        "frozen",
+        "frozen",
+        "frozen",
+        "frozen"
+      ],
+      "tree": {
+        "feature": "split",
+        "no": {
+          "action": "reset"
+        },
+        "yes": {
+          "action": "inherit"
+        }
+      }
+    },
+    "switch": {
+      "boundsOnAdaptiveFailures": {
+        "max": 10,
+        "min": 6
+      },
+      "completions": 32,
+      "scoreSlotsPerCompletion": 17,
+      "selected": "recent",
+      "selectedBeforeReview": [
+        "frozen",
+        "frozen",
+        "frozen",
+        "recent"
+      ],
+      "tree": {
+        "feature": "alternate",
+        "no": {
+          "action": "inherit"
+        },
+        "yes": {
+          "action": "reset"
+        }
+      }
+    }
+  },
+  "edgeCases": {
+    "eligibleAtFirstCutoff": 1,
+    "eligibleAtSecondCutoff": 2,
+    "knownCostCounterexamples": {
+      "calls": {
+        "dropped": "reset",
+        "retained": "inherit"
+      },
+      "frames": {
+        "dropped": "reset",
+        "retained": "inherit"
+      }
+    },
+    "reviewRequestedAtSecondCutoff": [
+      "arrived"
+    ],
+    "treeAfterReview": {
+      "A": "reset",
+      "B": "inherit",
+      "OTHER": "inherit"
+    }
+  },
+  "installedAdaptLabelsCalls": 15,
+  "schemaVersion": 1,
+  "selectorSha256": "f64d3fe5928f5929d94c13560d63d6eb65388847b37a05acbe9384ec45584c0f"
+}
