@@ -2,7 +2,7 @@
 
 A synthetic order is sent to manual review. The demo adds an orders rule and checks that billing still goes to billing. You can see both versions' decisions before the candidate is approved, then replay the result and restore the original version.
 
-From the TA 0.1.0 source checkout, use Node.js 24.22.1 and Git.
+From the TA source checkout, use Node.js 24.22.1 and Git.
 
 ```sh
 sh examples/routing-demo.sh

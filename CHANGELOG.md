@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — Selective review and native evidence preview
 
 - Select how much reviewed history to use on the next task. Compare seed-only, cumulative and recent training on chronological batches. For exact categorical outputs, request missing labels for disagreements and report bounds on failures shared by the two choices.
 - Fit PCM conversion behavior on reviewed samples and check the original converter's output before writing a file. Report missing evidence or contradictory output to the caller.

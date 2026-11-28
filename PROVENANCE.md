@@ -1,6 +1,6 @@
 # Transcend Anything source and package provenance
 
-The [TA license](LICENSE) applies to Transcend Anything project material. The first public 0.1.0 source and package were built from the internally validated 0.5.0 development snapshot. This record also identifies the origins of additions under development on the public branch.
+The [TA license](LICENSE) applies to Transcend Anything project material. The first public 0.1.0 source and package were built from the internally validated 0.5.0 development snapshot. This record also identifies the source, fixtures and study data added in 0.2.0.
 
 ## Source and bundled materials
 

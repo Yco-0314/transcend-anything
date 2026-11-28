@@ -8,7 +8,7 @@ You decide what better means and what must keep working. TA runs the current and
 
 An order that belongs with the orders team lands in manual review. You change the routing rule. TA runs both versions on the same tickets so you can see where the order went and whether last week’s billing tickets still reach the right team. You can inspect the results before switching and replay the decision later.
 
-[Try it](#try-it) · [What you can do](#what-you-can-do) · [0.1.0 preview](../docs/releases/v0.1.0.md) · [简体中文](../README.md)
+[Try it](#try-it) · [What you can do](#what-you-can-do) · [0.2.0 developer preview](../docs/releases/v0.2.0.md) · [简体中文](../README.md)
 
 ## Try it
 
@@ -47,12 +47,10 @@ Run `node examples/learned-rule-demo.mjs` to see TA learn when to switch between
 
 When several rules explain the same result, which input should you try next? Run `node examples/probe-demo.mjs` to watch TA choose numbers that distinguish plural rules. You can check every path and its worst-case cost before querying the formatter, then test the inferred rule on another number. [Choose observations and verify the budget](../docs/cli-contract.md#plan-a-distinguishing-experiment)
 
-You can replay two of those tests. On time-zone conversion, the method that kept learning and the method frozen after training both passed 8 of 10 new zones. A fixed lookup passed all 10. On 212 new parliamentary questions, keeping all past reviews routed five more to the recorded answering department than keeping only the latest batch. A nearest-neighbor method still did better when each department counted equally. [Run the code study](../studies/timezone-cache-search/README.md) · [Check the routing results](../studies/parliament-text-routing/forward/README.md)
+In a backtest of 253 parliamentary questions, the two predictors agreed often enough for TA to skip 57 of 147 labels while reproducing every full-review routing choice. Nine of the skipped agreements were wrong in both predictions. Continued updates routed 200 questions correctly. The original frozen rule routed 218 correctly and used fewer title classifications. [Replay selective review](../studies/selector-review/README.md)
 
-You can also check how much review a comparison needs. On 127 archived routing tasks, all six methods agreed on 62 answers. Reviewing the other 65 was enough to recover the exact difference in correct answers against all five controls, in every round. Absolute accuracy still depended on the unreviewed answers. [Replay the comparison](../studies/method-comparison/README.md)
+Two batches of 24 generated audio files can also be replayed. The selected policy referred eight files to the original converter and produced the reference output on all 48. Keeping its original policy performed equally well. [Check the audio and departmental comparisons](../studies/selector-memory/README.md)
 
-When all the available rules miss the same case, a new source can matter more than a different search method. In a historical bank holiday study, human-reviewed notices corrected seven dates when the calendar was prepared a day ahead. One notice was still unavailable 90 days ahead. [Replay the calendar study](../studies/calendar-announcements/README.md)
-
-The 0.1.0 preview is for supervised pilots in trusted local workspaces. [Release scope and validation](../docs/releases/v0.1.0.md)
+The TA 0.2.0 developer preview supports supervised pilots in trusted local workspaces. [Release scope and installation](../docs/releases/v0.2.0.md)
 
 [Install and verify](../docs/public-release.md) · [CLI reference](../docs/cli-contract.md) · [Operate a pilot](../docs/production-operations.md) · [Contribute](../CONTRIBUTING.md) · [Security](../SECURITY.md) · [Provenance](../PROVENANCE.md) · [MIT license](../LICENSE)

@@ -1,6 +1,6 @@
 {
   "name": "transcend-anything",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Test changes to code and workflows on the same inputs, replay the evidence, and roll back with a local CLI.",
   "license": "MIT",
   "repository": {
@@ -39,6 +39,7 @@
     "docs/public-release.md",
     "docs/adr/0001-public-interfaces.md",
     "docs/releases/v0.1.0.md",
+    "docs/releases/v0.2.0.md",
     "docs/computation-roadmap.md",
     "docs/project-goal.zh-CN.md",
     "docs/u16-language.md"

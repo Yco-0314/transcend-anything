@@ -8,7 +8,7 @@ Transcend Anything（TA）的目标是让任何可观察、可验证的系统都
 
 比如，一张本该交给订单组的工单被送去了人工审核。你改了分流规则，TA 让新旧两版处理同一批工单。你能看到这张工单去了哪里，也能看到之前分对的账单有没有跟着改错，再决定是否启用新版。
 
-从源码目录运行 `sh examples/routing-demo.sh`，就能看到订单改道、账单分流保持正常，以及一次回滚。需要 Node.js 24.22.1 和 Git。 [演示及回执说明](docs/first-run.md) · [首发说明](docs/releases/v0.1.0.md)
+从源码目录运行 `sh examples/routing-demo.sh`，就能看到订单改道、账单分流保持正常，以及一次回滚。需要 Node.js 24.22.1 和 Git。 [演示及回执说明](docs/first-run.md) · [0.2.0 发布说明](docs/releases/v0.2.0.md)
 
 ## 让改进的方法也能迭代
 
@@ -50,19 +50,21 @@ Transcend Anything（TA）的目标是让任何可观察、可验证的系统都
 
 ## 安装与运行
 
-0.1.0 是首个公开预览版，基于内部 0.5.0 开发快照，适用于有人复核的本地试点。安装包没有 npm 运行时依赖。CLI 使用 Node.js 24，Git 账本和版本管理命令需要本机 Git。验收使用 Node.js 24.22.1。源码构建使用开发依赖 TypeScript。
+0.2.0 是面向本地受监督试点的开发者预览版。可以从 GitHub 发布页取得源码和安装包，再按校验说明完成本地安装。[0.2.0 下载](https://github.com/Yco-0314/transcend-anything/releases/tag/v0.2.0)
+
+安装包没有 npm 运行时依赖。CLI 使用 Node.js 24，Git 账本和版本管理命令需要本机 Git。验收使用 Node.js 24.22.1。源码构建使用开发依赖 TypeScript。
 
 ```sh
 npm ci --ignore-scripts
 npm test
 npm pack
-npm run verify:package -- ./transcend-anything-0.1.0.tgz
+npm run verify:package -- ./transcend-anything-0.2.0.tgz
 ```
 
 在另一个目录安装生成的 tarball，并运行 `ta`。
 
 ```sh
-npm install --ignore-scripts --no-audit --no-fund /path/to/transcend-anything-0.1.0.tgz
+npm install --ignore-scripts --no-audit --no-fund /path/to/transcend-anything-0.2.0.tgz
 npx --no-install ta analyze /path/to/javascript-project
 npx --no-install ta artifact-capabilities
 ```

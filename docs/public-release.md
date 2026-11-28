@@ -4,7 +4,13 @@ The preview supports Node.js 24.22.1 and Git on macOS ARM64 and Linux ARM64 or x
 
 ## Install and replay in a clean workspace
 
-Download all published assets from the same release, including the tarball, source archive, checksum manifest, evidence and SBOM files, and two Sigstore bundles. Verify the release assets before installation. Set `repository`, `tag`, and `commit` to the official repository, release tag, and corresponding source commit.
+Download all published assets from the same GitHub release into an empty directory. Developer previews include a package, source archive, checksum manifest, build evidence and SBOM. Verify every downloaded artifact listed in the manifest before installing.
+
+```sh
+shasum -a 256 -c SHA256SUMS
+```
+
+For a release that also includes Sigstore bundles, verify the signed artifacts and signer identity using the commands below. Set `repository`, `tag`, and `commit` to the official repository, release tag, and corresponding source commit.
 
 ```sh
 repository='OWNER/REPOSITORY'
