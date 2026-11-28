@@ -17,7 +17,7 @@ The [TA license](LICENSE) applies to Transcend Anything project material. The fi
 | `src/improvement-rollout*.ts` and the release rehearsal scripts | TA's rollout, recovery and release verification code. The rehearsal scripts use TA fixtures and dedicated temporary workspaces. |
 | `dist/` | Generated JavaScript build of the TA TypeScript source. |
 | User-supplied inputs and locally generated archives | Their contents and applicable rights depend on the source inputs, tools and artifacts that produced them. Keep their provenance with the corresponding records. |
-| Source-checkout studies | The parliament routing study identifies its UK Parliament data and the Open Parliament Licence. The Linux module study includes two TA-authored example C files marked GPL-2.0-only, with the corresponding license in the sample directory. The gettext candidate-transfer protocols pin upstream GNU release archives and an Ubuntu language pack by URL, size and SHA-256; only numeric branch slots, dispositions and digests are retained, not translation text. Each study describes its inputs and verification tools. |
+| Public routing and audio studies | The dated question records and answering departments are derived from the UK Parliament Written Questions API. Contains Parliamentary information licensed under the [Open Parliament Licence v3.0](https://www.parliament.uk/site-information/copyright-parliament/open-parliament-licence/). The study archives record the source requests, anonymized features, reference answers and file digests. The audio inputs are generated test signals. The native converter measurements, forecasts and scoring programs are described with each study. |
 
 ## Toolchain
 
