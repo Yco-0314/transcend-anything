@@ -1,0 +1,70 @@
+{
+  "analysis": "post hoc",
+  "comparisons": {
+    "firstDecisionTree": {
+      "adaptCorrect": 313,
+      "adaptTitleCalls": 107,
+      "controlCorrect": 310,
+      "controlTitleCalls": 114,
+      "known": 398,
+      "knownCorrectedByAdapt": 8,
+      "knownNetCorrect": 3,
+      "knownRegressedByAdapt": 5,
+      "netCorrectBoundsAll": [
+        3,
+        3
+      ],
+      "registered": 404,
+      "unknown": 6,
+      "unknownDifferentDepartment": 0,
+      "unknownSameDepartment": 6
+    },
+    "firstHistoryChoice": {
+      "adaptCorrect": 313,
+      "adaptTitleCalls": 107,
+      "controlCorrect": 310,
+      "controlTitleCalls": 112,
+      "known": 398,
+      "knownCorrectedByAdapt": 4,
+      "knownNetCorrect": 3,
+      "knownRegressedByAdapt": 1,
+      "netCorrectBoundsAll": [
+        3,
+        3
+      ],
+      "registered": 404,
+      "unknown": 6,
+      "unknownDifferentDepartment": 0,
+      "unknownSameDepartment": 6
+    }
+  },
+  "firstDate": "2025-06-10",
+  "firstDecisionTree": {
+    "feature": "familiarTitle",
+    "no": {
+      "feature": "matched",
+      "no": {
+        "action": "reset"
+      },
+      "yes": {
+        "action": "inherit"
+      }
+    },
+    "yes": {
+      "feature": "strong",
+      "no": {
+        "action": "reset"
+      },
+      "yes": {
+        "action": "inherit"
+      }
+    }
+  },
+  "firstHistoryChoice": "cumulative",
+  "schemaVersion": 1,
+  "sourcesSha256": {
+    "business-forecasts.json": "b2160a016395d250cd2b3675043bd8424ccabd6b52944f862d910bd57426d66f",
+    "business-results.json": "ca5fce863f387a4e6d56b348d38f41c693b692f4f2a26bc65c396ced07763cb7",
+    "business-truth.json": "ec98bf558f3f2a3ab8d79dd92de0c07420e5e370a7e47b4d0d1c6dbf328f4e67"
+  }
+}

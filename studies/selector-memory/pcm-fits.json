@@ -1,0 +1,104 @@
+{
+  "A01-vdsp-zero-24": {
+    "candidateCount": 186,
+    "frameCount": 129,
+    "matchingCount": 1,
+    "model": {
+      "blockSize": 1,
+      "body": "zero",
+      "precision": "exact",
+      "tail": "zero"
+    },
+    "nextProbe": null,
+    "schemaVersion": 1,
+    "status": "identified",
+    "streamCount": 3,
+    "trainingSha256": "9affef4a0ea2a6e24c4c0ea8bce7000e50703d58385dc3784e50663206773376",
+    "width": 24
+  },
+  "A01-vdsp-zero-32": {
+    "candidateCount": 372,
+    "frameCount": 131,
+    "matchingCount": 1,
+    "model": {
+      "blockSize": 1,
+      "body": "zero",
+      "precision": "f32",
+      "tail": "zero"
+    },
+    "nextProbe": null,
+    "schemaVersion": 1,
+    "status": "identified",
+    "streamCount": 3,
+    "trainingSha256": "d21fdb8cb0e7cac0b3254ea09ca965cd3ceea70628299f05e72e1b5938fb9aa7",
+    "width": 32
+  },
+  "A04-vdsp-nearest-24": {
+    "candidateCount": 186,
+    "frameCount": 255,
+    "matchingCount": 1,
+    "model": {
+      "blockSize": 1,
+      "body": "even",
+      "precision": "exact",
+      "tail": "even"
+    },
+    "nextProbe": null,
+    "schemaVersion": 1,
+    "status": "identified",
+    "streamCount": 3,
+    "trainingSha256": "917057bc01dc9e26f3e125257fd48b11ccaf2be816adf3e251ec275ba7b929b6",
+    "width": 24
+  },
+  "A04-vdsp-nearest-32": {
+    "candidateCount": 372,
+    "frameCount": 129,
+    "matchingCount": 1,
+    "model": {
+      "blockSize": 1,
+      "body": "even",
+      "precision": "f32",
+      "tail": "even"
+    },
+    "nextProbe": null,
+    "schemaVersion": 1,
+    "status": "identified",
+    "streamCount": 3,
+    "trainingSha256": "b3369c40437acd70fef599d474c614d434877af7c912a5085c0ba4213afe6b37",
+    "width": 32
+  },
+  "P01-ffmpeg-native-24": {
+    "candidateCount": 186,
+    "frameCount": 254,
+    "matchingCount": 1,
+    "model": {
+      "blockSize": 16,
+      "body": "up",
+      "precision": "exact",
+      "tail": "even"
+    },
+    "nextProbe": null,
+    "schemaVersion": 1,
+    "status": "identified",
+    "streamCount": 2,
+    "trainingSha256": "c26c9a74de3d321352833dc35a60e5c623fb5fb8489ce31cff83a9b6a199cbcb",
+    "width": 24
+  },
+  "P01-ffmpeg-native-32": {
+    "candidateCount": 372,
+    "frameCount": 127,
+    "matchingCount": 1,
+    "model": {
+      "blockSize": 16,
+      "body": "up",
+      "precision": "f32",
+      "tail": "even"
+    },
+    "nextProbe": null,
+    "schemaVersion": 1,
+    "status": "identified",
+    "streamCount": 1,
+    "trainingSha256": "482fc6576b142249c4b25733f654de6c4e758eba9ee4fe168413ad8cdcc08191",
+    "width": 32
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "installedPackageSha256": "79d901a9b7e8888bf1600fc39dd453a286d5f1fcc8fec4fdbe788cbfbd2fe13b",
+  "node": "v24.22.1",
+  "output": {
+    "audio": {
+      "adopt": false,
+      "files": 48,
+      "frames": 6050,
+      "result": {
+        "calls": 8,
+        "exact": 48,
+        "frames": 1000,
+        "protectedExact": 16,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "withReview": {
+        "calls": 28,
+        "frames": 3522
+      }
+    },
+    "business": {
+      "adopt": false,
+      "dates": 6,
+      "originalSelectorSha256": "a12a9375f20f4b08e89dbd4a61f6dd75f26480858309f994ead8b7c81a974e29",
+      "result": {
+        "abstained": 0,
+        "answered": 404,
+        "correct": 313,
+        "registered": 404,
+        "strongCorrect": 274,
+        "strongWrong": 0,
+        "titleCalls": 107,
+        "unknown": 6,
+        "wrong": 85
+      }
+    },
+    "selectorSha256": "f64d3fe5928f5929d94c13560d63d6eb65388847b37a05acbe9384ec45584c0f"
+  },
+  "platform": "darwin-arm64",
+  "productSourceCommit": "1cf28b673cde5716e91d39356e672c8344233e50",
+  "python": "3.12.7",
+  "replaySourceSha256": "8db9eb4b4662cd25f387eb55a45e26cae9d6ac82b28b16467785c4459f8ea12b",
+  "schemaVersion": 1,
+  "scope": "Offline local consumer; native observations are archived macOS outputs."
+}
