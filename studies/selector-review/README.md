@@ -24,8 +24,9 @@
 ```sh
 scratch=$(mktemp -d)
 npm ci --no-audit --no-fund
-npm pack --pack-destination "$scratch"
-npm install --prefix "$scratch/consumer" --offline --ignore-scripts --no-audit --no-fund "$scratch/transcend-anything-0.1.0.tgz"
+npm pack --json --pack-destination "$scratch" > "$scratch/pack.json"
+archive=$(node -p 'require(process.argv[1])[0].filename' "$scratch/pack.json")
+npm install --prefix "$scratch/consumer" --offline --ignore-scripts --no-audit --no-fund "$scratch/$archive"
 selector="$scratch/consumer/node_modules/transcend-anything/examples/method-selector.mjs"
 python3 -B studies/selector-review/business-trial.py replay "$selector" "$scratch/business"
 python3 -B studies/selector-review/business-audit.py "$scratch/business" > "$scratch/audit.json"

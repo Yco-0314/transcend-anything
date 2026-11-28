@@ -19,8 +19,9 @@ Use Node 24.22.1 and Python 3.11 or later. From a checkout containing this study
 work=$(mktemp -d)
 mkdir -p "$work/package" "$work/consumer"
 npm ci --offline --no-audit --no-fund
-npm pack --offline --pack-destination "$work/package"
-npm install --prefix "$work/consumer" --offline --ignore-scripts --no-audit --no-fund "$work"/package/*.tgz
+npm pack --offline --json --pack-destination "$work/package" > "$work/pack.json"
+archive=$(node -p 'require(process.argv[1])[0].filename' "$work/pack.json")
+npm install --prefix "$work/consumer" --offline --ignore-scripts --no-audit --no-fund "$work/package/$archive"
 python3 -B studies/selector-memory/replay.py "$work/consumer/node_modules/transcend-anything/examples/method-selector.mjs"
 ```
 
